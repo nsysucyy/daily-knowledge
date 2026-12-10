@@ -15,6 +15,7 @@
 ## DESCRIPTION
 
 0. 專案目錄結構
+```
 daily-knowledge/
 ├──.env                # OAuth 2.0 端點、Client ID 與 Scopes 對應 SSO 設定
 ├──.gitignore          # 防止機密與資料庫被推上 GitHub
@@ -22,6 +23,7 @@ daily-knowledge/
 ├── index.html         # 單檔前端（每日閱讀、課後測驗、進度紀錄）
 └── data/              # 知識資料庫（可無限放入 .json 填充檔）
     └── sample.json    # 初始範例檔
+```
 1. 後端伺服器：server.py
 v0.0.1
 支援同時讀取多個 .json 檔（無論單篇物件或陣列皆可相容），並內建格式檢查；就算某個填充檔格式寫壞了，也只會跳過並回報錯誤檔名，不會導致整個網站崩潰。
