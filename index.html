@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Knowledge｜每日新知</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #ecfdf5;
+      --ok-border: #10b981;
+      --ok-text: #065f46;
+      --err-bg: #fef2f2;
+      --err-border: #ef4444;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 1.1rem; letter-spacing: 0.02em; }
+    .nav-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .stat-pill {
+      font-size: 0.85rem;
+      background: #eff6ff;
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    main {
+      max-width: 820px;
+      margin: 28px auto 64px;
+      padding: 0 16px;
+    }
+    .warning-box {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+      margin-bottom: 20px;
+    }
+    .meta {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .tag {
+      background: #eef2ff;
+      color: #3730a3;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .done-badge {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    h1 { margin: 4px 0 12px; font-size: 1.75rem; line-height: 1.35; }
+    .summary {
+      background: #f9fafb;
+      border-left: 4px solid var(--primary);
+      padding: 12px 16px;
+      border-radius: 0 8px 8px 0;
+      margin: 16px 0 22px;
+      font-weight: 500;
+    }
+    .article-body p { margin: 0 0 14px; font-size: 1.03rem; }
+    .takeaways {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-top: 22px;
+    }
+    .takeaways h3 { margin: 0 0 8px; font-size: 1rem; }
+    .takeaways ul { margin: 0; padding-left: 20px; }
+    .takeaways li { margin-bottom: 6px; }
+    .action-bar {
+      margin-top: 24px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .quiz-item {
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+      margin-top: 20px;
+    }
+    .quiz-item:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+    .quiz-q { font-weight: 600; margin-bottom: 12px; font-size: 1.05rem; }
+    .options { display: grid; gap: 10px; }
+    .option-label {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .option-label:hover { background: #f9fafb; border-color: #cbd5e1; }
+    .option-label.correct { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .option-label.wrong { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+    .explanation {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 0.94rem;
+    }
+    .score-banner {
+      padding: 16px;
+      border-radius: 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .library-controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .library-controls select, .library-controls input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    .lib-list { display: grid; gap: 12px; }
+    .lib-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .lib-item:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">Daily Knowledge</div>
+      <div class="nav-actions">
+        <span id="progress-pill" class="stat-pill">進度 0 / 0</span>
+        <button id="btn-today">今日知識</button>
+        <button id="btn-random">隨機一篇</button>
+        <button id="btn-library">知識庫目錄</button>
+        <button id="btn-reload" title="重新掃描 data/ 資料夾">重新載入資料</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="error-banner" class="warning-box hidden"></div>
+    <div id="view-article"></div>
+    <div id="view-library" class="hidden"></div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "daily_knowledge_progress_v1";
+    let dbItems = [];
+    let currentItem = null;
+    let quizUnlocked = false;
+    let quizSubmitted = false;
+
+    function loadProgress() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch { return {}; }
+    }
+
+    function saveProgress(id, score, total) {
+      const p = loadProgress();
+      p[id] = { score, total, completedAt: new Date().toISOString() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      updateProgressPill();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function pickTodayItem() {
+      if (dbItems.length === 0) return null;
+      const today = getTodayStr();
+      const exact = dbItems.find(item => item.date === today);
+      if (exact) return exact;
+
+      const progress = loadProgress();
+      const pool = dbItems.filter(item => !progress[item.id]);
+      const candidates = pool.length > 0 ? pool : dbItems;
+      let hash = 0;
+      for (let i = 0; i < today.length; i++) hash = (hash * 31 + today.charCodeAt(i)) >>> 0;
+      return candidates[hash % candidates.length];
+    }
+
+    function updateProgressPill() {
+      const p = loadProgress();
+      const doneCount = dbItems.filter(i => p[i.id]).length;
+      document.getElementById("progress-pill").textContent = `已完成 ${doneCount} / ${dbItems.length}`;
+    }
+
+    function showView(name) {
+      document.getElementById("view-article").classList.toggle("hidden", name !== "article");
+      document.getElementById("view-library").classList.toggle("hidden", name !== "library");
+    }
+
+    function renderArticle(item) {
+      currentItem = item;
+      quizUnlocked = false;
+      quizSubmitted = false;
+      showView("article");
+
+      const container = document.getElementById("view-article");
+      if (!item) {
+        container.innerHTML = `
+          <div class="card">
+            <h2>目前資料庫是空的</h2>
+            <p>請將符合規格的 <code>.json</code> 檔案放入 <code>data/</code> 資料夾後，點擊右上角「重新載入資料」。</p>
+          </div>`;
+        return;
+      }
+
+      const progress = loadProgress()[item.id];
+      const takeawaysHtml = Array.isArray(item.key_takeaways) && item.key_takeaways.length > 0
+        ? `<div class="takeaways">
+            <h3>核心重點</h3>
+            <ul>${item.key_takeaways.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+           </div>`
+        : "";
+
+      container.innerHTML = `
+        <article class="card">
+          <div class="meta">
+            <span class="tag">${escapeHtml(item.category)}</span>
+            ${item.read_time_min ? `<span>預計閱讀 ${escapeHtml(item.read_time_min)} 分鐘</span>` : ""}
+            ${item.date ? `<span>排程日：${escapeHtml(item.date)}</span>` : ""}
+            <span>ID: ${escapeHtml(item.id)}</span>
+            ${progress ? `<span class="done-badge">已完成（${progress.score}/${progress.total}）</span>` : ""}
+          </div>
+          <h1>${escapeHtml(item.title)}</h1>
+          <div class="summary">${escapeHtml(item.summary)}</div>
+          <div class="article-body">
+            ${item.content.map(p => `<p>${escapeHtml(p)}</p>`).join("")}
+          </div>
+          ${takeawaysHtml}
+          <div class="action-bar" id="unlock-bar">
+            <button class="primary" id="btn-start-quiz">我讀完了，開始測驗（${item.quiz.length} 題）</button>
+          </div>
+        </article>
+        <section id="quiz-section" class="card hidden"></section>
+      `;
+
+      document.getElementById("btn-start-quiz").addEventListener("click", () => {
+        quizUnlocked = true;
+        document.getElementById("unlock-bar").classList.add("hidden");
+        renderQuiz();
+        document.getElementById("quiz-section").scrollIntoView({ behavior: "smooth" });
+      });
+    }
+
+    function renderQuiz() {
+      const sec = document.getElementById("quiz-section");
+      sec.classList.remove("hidden");
+      const letters = ["A", "B", "C", "D", "E", "F"];
+
+      sec.innerHTML = `
+        <h2 style="margin-top:0;">隨堂測驗</h2>
+        <div id="score-slot"></div>
+        <form id="quiz-form">
+          ${currentItem.quiz.map((q, qi) => `
+            <div class="quiz-item" data-qi="${qi}">
+              <div class="quiz-q">${qi + 1}. ${escapeHtml(q.question)}</div>
+              <div class="options">
+                ${q.options.map((opt, oi) => `
+                  <label class="option-label" data-oi="${oi}">
+                    <input type="radio" name="q_${qi}" value="${oi}" />
+                    <span><strong>${letters[oi] || oi + 1}.</strong> ${escapeHtml(opt)}</span>
+                  </label>
+                `).join("")}
+              </div>
+              <div class="explanation hidden" id="exp_${qi}"></div>
+            </div>
+          `).join("")}
+          <div class="action-bar" id="quiz-actions">
+            <button type="submit" class="primary">送出答案</button>
+          </div>
+        </form>
+      `;
+
+      document.getElementById("quiz-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (quizSubmitted) return;
+
+        const answers = [];
+        for (let i = 0; i < currentItem.quiz.length; i++) {
+          const checked = document.querySelector(`input[name="q_${i}"]:checked`);
+          if (!checked) {
+            alert(`第 ${i + 1} 題尚未作答！`);
+            return;
+          }
+          answers.push(Number(checked.value));
+        }
+
+        quizSubmitted = true;
+        let score = 0;
+
+        currentItem.quiz.forEach((q, qi) => {
+          const chosen = answers[qi];
+          const isCorrect = chosen === q.answer_index;
+          if (isCorrect) score++;
+
+          const qBlock = sec.querySelector(`.quiz-item[data-qi="${qi}"]`);
+          qBlock.querySelectorAll("input").forEach(inp => inp.disabled = true);
+          qBlock.querySelectorAll(".option-label").forEach(lbl => {
+            const oi = Number(lbl.dataset.oi);
+            if (oi === q.answer_index) lbl.classList.add("correct");
+            else if (oi === chosen && !isCorrect) lbl.classList.add("wrong");
+          });
+
+          const exp = document.getElementById(`exp_${qi}`);
+          exp.classList.remove("hidden");
+          exp.innerHTML = `<strong>${isCorrect ? "答對了！" : "答錯了。"}</strong> ${escapeHtml(q.explanation)}`;
+        });
+
+        saveProgress(currentItem.id, score, currentItem.quiz.length);
+
+        document.getElementById("score-slot").innerHTML = `
+          <div class="score-banner">
+            <div><strong>測驗結果：${score} / ${currentItem.quiz.length} 題答對</strong></div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btn-retry">重新測驗</button>
+              <button type="button" class="primary" id="btn-next-unread">下一篇未讀</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("quiz-actions").classList.add("hidden");
+
+        document.getElementById("btn-retry").addEventListener("click", () => {
+          quizSubmitted = false;
+          renderQuiz();
+        });
+        document.getElementById("btn-next-unread").addEventListener("click", () => {
+          const progress = loadProgress();
+          const next = dbItems.find(i => !progress[i.id] && i.id !== currentItem.id)
+            || dbItems[(dbItems.indexOf(currentItem) + 1) % dbItems.length];
+          renderArticle(next);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
+
+    function renderLibrary(filterCat = "ALL", keyword = "") {
+      showView("library");
+      const container = document.getElementById("view-library");
+      const progress = loadProgress();
+      const categories = [...new Set(dbItems.map(i => i.category))];
+
+      const filtered = dbItems.filter(item => {
+        const matchCat = filterCat === "ALL" || item.category === filterCat;
+        const kw = keyword.trim().toLowerCase();
+        const matchKw = !kw || item.title.toLowerCase().includes(kw) || item.summary.toLowerCase().includes(kw);
+        return matchCat && matchKw;
+      });
+
+      container.innerHTML = `
+        <div class="card">
+          <h2 style="margin-top:0;">知識庫目錄（共 ${dbItems.length} 篇）</h2>
+          <div class="library-controls">
+            <select id="cat-select">
+              <option value="ALL">全部分類</option>
+              ${categories.map(c => `<option value="${escapeHtml(c)}" ${c === filterCat ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+            </select>
+            <input id="kw-input" type="text" placeholder="搜尋標題或摘要..." value="${escapeHtml(keyword)}" />
+          </div>
+          <div class="lib-list">
+            ${filtered.length === 0 ? "<p>沒有符合條件的知識卡片。</p>" : filtered.map(item => {
+              const p = progress[item.id];
+              return `
+                <div class="lib-item" data-id="${escapeHtml(item.id)}">
+                  <div class="meta">
+                    <span class="tag">${escapeHtml(item.category)}</span>
+                    ${p ? `<span class="done-badge">已完成 ${p.score}/${p.total}</span>` : `<span>未讀</span>`}
+                    <span>來源：${escapeHtml(item._source || "")}</span>
+                  </div>
+                  <div style="font-weight:700;font-size:1.08rem;margin-bottom:4px;">${escapeHtml(item.title)}</div>
+                  <div style="color:var(--muted);font-size:0.93rem;">${escapeHtml(item.summary)}</div>
+                </div>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("cat-select").addEventListener("change", (e) => {
+        renderLibrary(e.target.value, document.getElementById("kw-input").value);
+      });
+      document.getElementById("kw-input").addEventListener("input", (e) => {
+        renderLibrary(document.getElementById("cat-select").value, e.target.value);
+      });
+      container.querySelectorAll(".lib-item").forEach(el => {
+        el.addEventListener("click", () => {
+          const target = dbItems.find(i => i.id === el.dataset.id);
+          if (target) renderArticle(target);
+        });
+      });
+    }
+
+    async function fetchDatabase() {
+      const res = await fetch("/api/knowledge");
+      const data = await res.json();
+      dbItems = data.items || [];
+      updateProgressPill();
+
+      const errBanner = document.getElementById("error-banner");
+      if (data.errors && data.errors.length > 0) {
+        errBanner.classList.remove("hidden");
+        errBanner.innerHTML = `<strong>部分資料檔格式異常（已自動略過）：</strong><br>${data.errors.map(escapeHtml).join("<br>")}`;
+      } else {
+        errBanner.classList.add("hidden");
+      }
+      renderArticle(pickTodayItem());
+    }
+
+    document.getElementById("btn-today").addEventListener("click", () => renderArticle(pickTodayItem()));
+    document.getElementById("btn-random").addEventListener("click", () => {
+      if (dbItems.length === 0) return;
+      const pool = dbItems.length > 1 ? dbItems.filter(i => i.id !== currentItem?.id) : dbItems;
+      renderArticle(pool[Math.floor(Math.random() * pool.length)]);
+    });
+    document.getElementById("btn-library").addEventListener("click", () => renderLibrary());
+    document.getElementById("btn-reload").addEventListener("click", () => fetchDatabase());
+
+    fetchDatabase();
+  </script>
+</body>
+</html>
