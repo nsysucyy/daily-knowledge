@@ -1,12 +1,114 @@
+import base64
+import hashlib
 import json
+import os
+import re
+import secrets
+import sqlite3
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-HOST = "0.0.0.0"
-PORT = 3000
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
+STATE_DIR = BASE_DIR / "state"
+DB_PATH = STATE_DIR / "app.db"
 INDEX_FILE = BASE_DIR / "index.html"
+ENV_FILE = BASE_DIR / ".env"
+
+
+def load_dotenv(path: Path):
+    if not path.exists():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        os.environ.setdefault(key, val)
+
+
+load_dotenv(ENV_FILE)
+
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", "3000"))
+OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "")
+OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")
+OIDC_AUTH_URL = os.environ.get("OIDC_AUTH_URL", "https://sso.on4g.org/oauth/authorize")
+OIDC_TOKEN_URL = os.environ.get("OIDC_TOKEN_URL", "https://sso.on4g.org/oauth/token")
+OIDC_USERINFO_URL = os.environ.get("OIDC_USERINFO_URL", "https://sso.on4g.org/oauth/userinfo")
+OIDC_SCOPES = os.environ.get("OIDC_SCOPES", "openid profile email")
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+ADMIN_USERS = {
+    u.strip().lower()
+    for u in os.environ.get("ADMIN_USERS", "").split(",")
+    if u.strip()
+}
+
+SESSION_COOKIE = "dk_session"
+SESSION_TTL_SEC = 60 * 60 * 24 * 30  # 30 days
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
+
+
+def get_db():
+    STATE_DIR.mkdir(exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with get_db() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS oauth_states (
+                state TEXT PRIMARY KEY,
+                code_verifier TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                sid TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                username TEXT NOT NULL,
+                email TEXT NOT NULL,
+                expires_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS user_progress (
+                user_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                score INTEGER NOT NULL,
+                total INTEGER NOT NULL,
+                answers_json TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, item_id)
+            );
+            """
+        )
+
+
+def is_oauth_configured():
+    return bool(OIDC_CLIENT_ID and OIDC_CLIENT_SECRET)
+
+
+def can_user_upload(user):
+    if not user:
+        return False
+    if not ADMIN_USERS:
+        return True
+    candidates = {
+        (user.get("email") or "").lower(),
+        (user.get("username") or "").lower(),
+        (user.get("user_id") or "").lower(),
+    }
+    return bool(candidates & ADMIN_USERS)
 
 
 def validate_item(item, source_file):
@@ -22,13 +124,15 @@ def validate_item(item, source_file):
         return False, f"{source_file} ({item.get('id')}): quiz 必須為非空陣列"
 
     for idx, q in enumerate(item["quiz"]):
-        if not all(k in q for k in ("question", "options", "answer_index", "explanation")):
-            return False, f"{source_file} ({item['id']}): 第 {idx+1} 題缺少必要欄位"
+        if not isinstance(q, dict) or not all(
+            k in q for k in ("question", "options", "answer_index", "explanation")
+        ):
+            return False, f"{source_file} ({item['id']}): 第 {idx + 1} 題缺少必要欄位"
         if not isinstance(q["options"], list) or len(q["options"]) < 2:
-            return False, f"{source_file} ({item['id']}): 第 {idx+1} 題 options 至少需 2 個選項"
+            return False, f"{source_file} ({item['id']}): 第 {idx + 1} 題 options 至少需 2 個選項"
         ans = q["answer_index"]
-        if not isinstance(ans, int) or not (0 <= ans < len(q["options"])):
-            return False, f"{source_file} ({item['id']}): 第 {idx+1} 題 answer_index 超出範圍"
+        if not isinstance(ans, int) or isinstance(ans, bool) or not (0 <= ans < len(q["options"])):
+            return False, f"{source_file} ({item['id']}): 第 {idx + 1} 題 answer_index 超出範圍"
 
     return True, None
 
@@ -61,26 +165,465 @@ def load_database():
     return {"items": list(items_by_id.values()), "errors": errors}
 
 
+def sanitize_filename(name: str) -> str:
+    stem = Path(name or "uploaded").stem
+    stem = re.sub(r"[^a-zA-Z0-9_\-\u4e00-\u9fff]+", "_", stem).strip("_.")
+    if not stem:
+        stem = f"pack_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    return f"{stem[:80]}.json"
+
+
+def unique_data_path(filename: str, overwrite: bool) -> Path:
+    DATA_DIR.mkdir(exist_ok=True)
+    safe = sanitize_filename(filename)
+    target = DATA_DIR / safe
+    if overwrite or not target.exists():
+        return target
+    stem = target.stem
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    candidate = DATA_DIR / f"{stem}_{stamp}.json"
+    counter = 1
+    while candidate.exists():
+        candidate = DATA_DIR / f"{stem}_{stamp}_{counter}.json"
+        counter += 1
+    return candidate
+
+
+def atomic_write_json(path: Path, data):
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def http_json_request(url: str, data: dict = None, headers: dict = None):
+    req_headers = {"User-Agent": "DailyKnowledge-OAuthClient/1.0"}
+    if headers:
+        req_headers.update(headers)
+    body = None
+    if data is not None:
+        body = urllib.parse.urlencode(data).encode("utf-8")
+        req_headers["Content-Type"] = "application/x-www-form-urlencoded"
+    req = urllib.request.Request(url, data=body, headers=req_headers)
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 class KnowledgeHandler(BaseHTTPRequestHandler):
-    def _send_bytes(self, status, content_type, body: bytes):
+    def _base_url(self) -> str:
+        if PUBLIC_BASE_URL:
+            return PUBLIC_BASE_URL
+        proto = self.headers.get("X-Forwarded-Proto", "http").split(",")[0].strip()
+        host = (
+            self.headers.get("X-Forwarded-Host")
+            or self.headers.get("Host")
+            or f"localhost:{PORT}"
+        ).split(",")[0].strip()
+        return f"{proto}://{host}"
+
+    def _is_https(self) -> bool:
+        return self._base_url().startswith("https://")
+
+    def _send_bytes(self, status: int, content_type: str, body: bytes, extra_headers=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_json(self, status: int, obj, extra_headers=None):
+        payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self._send_bytes(status, "application/json; charset=utf-8", payload, extra_headers)
+
+    def _redirect(self, location: str, extra_headers=None):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
+        self.end_headers()
+
+    def _read_json_body(self, max_bytes=MAX_UPLOAD_BYTES):
+        raw_len = self.headers.get("Content-Length")
+        if not raw_len:
+            return None, "缺少 Content-Length"
+        length = int(raw_len)
+        if length > max_bytes:
+            return None, f"資料量超過上限（最大 {max_bytes // (1024 * 1024)} MB）"
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode("utf-8")), None
+        except Exception as e:
+            return None, f"請求 JSON 解析失敗：{e}"
+
+    def _get_session_id(self):
+        raw_cookie = self.headers.get("Cookie", "")
+        if not raw_cookie:
+            return None
+        cookie = SimpleCookie()
+        cookie.load(raw_cookie)
+        morsel = cookie.get(SESSION_COOKIE)
+        return morsel.value if morsel else None
+
+    def _get_current_user(self):
+        sid = self._get_session_id()
+        if not sid:
+            return None
+        now = int(time.time())
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT sid, user_id, username, email, expires_at FROM sessions WHERE sid = ?",
+                (sid,),
+            ).fetchone()
+            if not row:
+                return None
+            if row["expires_at"] < now:
+                conn.execute("DELETE FROM sessions WHERE sid = ?", (sid,))
+                return None
+            return {
+                "user_id": row["user_id"],
+                "username": row["username"],
+                "email": row["email"],
+            }
+
+    def _cookie_header(self, value: str, max_age: int):
+        parts = [
+            f"{SESSION_COOKIE}={value}",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Lax",
+            f"Max-Age={max_age}",
+        ]
+        if self._is_https():
+            parts.append("Secure")
+        return ("Set-Cookie", "; ".join(parts))
+
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path in ("/", "/index.html"):
             if not INDEX_FILE.exists():
                 self._send_bytes(404, "text/plain; charset=utf-8", b"index.html not found")
                 return
             self._send_bytes(200, "text/html; charset=utf-8", INDEX_FILE.read_bytes())
-        elif self.path == "/api/knowledge":
-            payload = json.dumps(load_database(), ensure_ascii=False).encode("utf-8")
-            self._send_bytes(200, "application/json; charset=utf-8", payload)
+        elif path == "/api/knowledge":
+            self._send_json(200, load_database())
+        elif path == "/api/me":
+            user = self._get_current_user()
+            self._send_json(
+                200,
+                {
+                    "oauth_configured": is_oauth_configured(),
+                    "authenticated": bool(user),
+                    "user": user,
+                    "can_upload": can_user_upload(user),
+                },
+            )
+        elif path == "/api/progress":
+            user = self._get_current_user()
+            if not user:
+                self._send_json(200, {"authenticated": False, "progress": {}})
+                return
+            with get_db() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, score, total, answers_json, attempts, updated_at
+                    FROM user_progress
+                    WHERE user_id = ?
+                    """,
+                    (user["user_id"],),
+                ).fetchall()
+            progress = {}
+            for r in rows:
+                try:
+                    answers = json.loads(r["answers_json"])
+                except Exception:
+                    answers = []
+                progress[r["item_id"]] = {
+                    "score": r["score"],
+                    "total": r["total"],
+                    "answers": answers,
+                    "attempts": r["attempts"],
+                    "updatedAt": r["updated_at"],
+                }
+            self._send_json(200, {"authenticated": True, "progress": progress})
+        elif path == "/auth/login":
+            self._handle_oauth_login()
+        elif path == "/auth/callback":
+            self._handle_oauth_callback(parsed.query)
         else:
             self._send_bytes(404, "text/plain; charset=utf-8", b"Not Found")
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path == "/auth/logout":
+            sid = self._get_session_id()
+            if sid:
+                with get_db() as conn:
+                    conn.execute("DELETE FROM sessions WHERE sid = ?", (sid,))
+            self._send_json(200, {"ok": True}, [self._cookie_header("", 0)])
+        elif path == "/api/progress":
+            self._handle_save_progress()
+        elif path == "/api/upload":
+            self._handle_upload()
+        else:
+            self._send_json(404, {"error": "Not Found"})
+
+    def _handle_oauth_login(self):
+        if not is_oauth_configured():
+            self._send_bytes(
+                500,
+                "text/plain; charset=utf-8",
+                "尚未在 .env 設定 OIDC_CLIENT_ID 與 OIDC_CLIENT_SECRET".encode("utf-8"),
+            )
+            return
+
+        state = secrets.token_urlsafe(24)
+        verifier = secrets.token_urlsafe(64)
+        challenge = (
+            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+            .rstrip(b"=")
+            .decode("ascii")
+        )
+        now = int(time.time())
+        with get_db() as conn:
+            conn.execute("DELETE FROM oauth_states WHERE created_at < ?", (now - 600,))
+            conn.execute(
+                "INSERT INTO oauth_states (state, code_verifier, created_at) VALUES (?, ?, ?)",
+                (state, verifier, now),
+            )
+
+        redirect_uri = f"{self._base_url()}/auth/callback"
+        params = urllib.parse.urlencode(
+            {
+                "response_type": "code",
+                "client_id": OIDC_CLIENT_ID,
+                "redirect_uri": redirect_uri,
+                "scope": OIDC_SCOPES,
+                "state": state,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+            }
+        )
+        self._redirect(f"{OIDC_AUTH_URL}?{params}")
+
+    def _handle_oauth_callback(self, query_str: str):
+        qs = urllib.parse.parse_qs(query_str)
+        if "error" in qs:
+            msg = qs.get("error_description", qs["error"])[0]
+            self._send_bytes(400, "text/plain; charset=utf-8", f"OAuth2 授權失敗：{msg}".encode("utf-8"))
+            return
+
+        code = qs.get("code", [""])[0]
+        state = qs.get("state", [""])[0]
+        if not code or not state:
+            self._send_bytes(400, "text/plain; charset=utf-8", "缺少 code 或 state 參數".encode("utf-8"))
+            return
+
+        now = int(time.time())
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT code_verifier, created_at FROM oauth_states WHERE state = ?",
+                (state,),
+            ).fetchone()
+            conn.execute("DELETE FROM oauth_states WHERE state = ?", (state,))
+
+        if not row or now - row["created_at"] > 600:
+            self._send_bytes(400, "text/plain; charset=utf-8", "登入狀態已過期或無效，請重新登入".encode("utf-8"))
+            return
+
+        redirect_uri = f"{self._base_url()}/auth/callback"
+        try:
+            token_res = http_json_request(
+                OIDC_TOKEN_URL,
+                data={
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": redirect_uri,
+                    "client_id": OIDC_CLIENT_ID,
+                    "client_secret": OIDC_CLIENT_SECRET,
+                    "code_verifier": row["code_verifier"],
+                },
+            )
+            access_token = token_res.get("access_token")
+            if not access_token:
+                raise RuntimeError("Token 回應缺少 access_token")
+
+            userinfo = http_json_request(
+                OIDC_USERINFO_URL,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")
+            self._send_bytes(
+                502,
+                "text/plain; charset=utf-8",
+                f"向 SSO 交換憑證失敗 ({e.code})：{err_body}".encode("utf-8"),
+            )
+            return
+        except Exception as e:
+            self._send_bytes(502, "text/plain; charset=utf-8", f"向 SSO 驗證失敗：{e}".encode("utf-8"))
+            return
+
+        user_id = str(
+            userinfo.get("sub")
+            or userinfo.get("id")
+            or userinfo.get("email")
+            or userinfo.get("username")
+            or ""
+        )
+        if not user_id:
+            self._send_bytes(502, "text/plain; charset=utf-8", "無法從 UserInfo 取得使用者 ID".encode("utf-8"))
+            return
+
+        username = str(
+            userinfo.get("preferred_username")
+            or userinfo.get("username")
+            or userinfo.get("name")
+            or userinfo.get("email")
+            or user_id
+        )
+        email = str(userinfo.get("email") or "")
+
+        sid = secrets.token_urlsafe(32)
+        expires_at = now + SESSION_TTL_SEC
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO sessions (sid, user_id, username, email, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (sid, user_id, username, email, expires_at),
+            )
+
+        self._redirect("/", [self._cookie_header(sid, SESSION_TTL_SEC)])
+
+    def _handle_save_progress(self):
+        user = self._get_current_user()
+        if not user:
+            self._send_json(401, {"error": "請先登入"})
+            return
+
+        body, err = self._read_json_body(max_bytes=1024 * 1024)
+        if err:
+            self._send_json(400, {"error": err})
+            return
+
+        item_id = str(body.get("item_id", "")).strip()
+        score = body.get("score")
+        total = body.get("total")
+        answers = body.get("answers", [])
+        if not item_id or not isinstance(score, int) or not isinstance(total, int) or not isinstance(answers, list):
+            self._send_json(400, {"error": "進度資料格式不正確"})
+            return
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO user_progress (user_id, item_id, score, total, answers_json, attempts, updated_at)
+                VALUES (?, ?, ?, ?, ?, 1, ?)
+                ON CONFLICT(user_id, item_id) DO UPDATE SET
+                    score = excluded.score,
+                    total = excluded.total,
+                    answers_json = excluded.answers_json,
+                    attempts = user_progress.attempts + 1,
+                    updated_at = excluded.updated_at
+                """,
+                (user["user_id"], item_id, score, total, json.dumps(answers), now_iso),
+            )
+            row = conn.execute(
+                "SELECT attempts FROM user_progress WHERE user_id = ? AND item_id = ?",
+                (user["user_id"], item_id),
+            ).fetchone()
+
+        self._send_json(200, {"ok": True, "attempts": row["attempts"], "updatedAt": now_iso})
+
+    def _handle_upload(self):
+        user = self._get_current_user()
+        if not can_user_upload(user):
+            self._send_json(403, {"error": "需要登入且具備上傳權限"})
+            return
+
+        body, err = self._read_json_body(max_bytes=MAX_UPLOAD_BYTES)
+        if err:
+            self._send_json(400, {"error": err})
+            return
+
+        files = body.get("files")
+        overwrite = bool(body.get("overwrite", False))
+        if not isinstance(files, list) or len(files) == 0:
+            self._send_json(400, {"error": "請至少提供一個 JSON 檔案或內容"})
+            return
+
+        saved_files = []
+        errors = []
+        total_items = 0
+        total_questions = 0
+
+        for idx, fobj in enumerate(files):
+            if not isinstance(fobj, dict):
+                errors.append(f"第 {idx + 1} 筆檔案資料格式錯誤")
+                continue
+            raw_name = str(fobj.get("filename") or f"upload_{idx + 1}.json")
+            raw_text = fobj.get("content")
+            if not isinstance(raw_text, str) or not raw_text.strip():
+                errors.append(f"{raw_name}: 檔案內容為空")
+                continue
+
+            try:
+                parsed = json.loads(raw_text)
+            except Exception as e:
+                errors.append(f"{raw_name}: JSON 語法錯誤 ({e})")
+                continue
+
+            records = parsed if isinstance(parsed, list) else [parsed]
+            valid_records = []
+            for rec in records:
+                if not isinstance(rec, dict):
+                    errors.append(f"{raw_name}: 陣列內必須都是 JSON 物件")
+                    continue
+                ok, verr = validate_item(rec, raw_name)
+                if not ok:
+                    errors.append(verr)
+                    continue
+                rec.pop("_source", None)
+                valid_records.append(rec)
+
+            if not valid_records:
+                continue
+
+            target_path = unique_data_path(raw_name, overwrite)
+            atomic_write_json(target_path, valid_records)
+            q_count = sum(len(r["quiz"]) for r in valid_records)
+            total_items += len(valid_records)
+            total_questions += q_count
+            saved_files.append(
+                {
+                    "filename": target_path.name,
+                    "items": len(valid_records),
+                    "questions": q_count,
+                }
+            )
+
+        status = 200 if saved_files else 400
+        self._send_json(
+            status,
+            {
+                "ok": bool(saved_files),
+                "saved_files": saved_files,
+                "total_items": total_items,
+                "total_questions": total_questions,
+                "errors": errors,
+            },
+        )
 
     def log_message(self, format, *args):
         print(f"[{self.address_string()}] {format % args}")
@@ -88,9 +631,10 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     DATA_DIR.mkdir(exist_ok=True)
+    init_db()
     server = ThreadingHTTPServer((HOST, PORT), KnowledgeHandler)
     print(f"Daily Knowledge Server running at http://localhost:{PORT}")
-    print(f"Drop .json files into: {DATA_DIR}")
+    print(f"OAuth2 configured: {is_oauth_configured()} | Data dir: {DATA_DIR}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
