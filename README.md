@@ -1,6 +1,6 @@
 ## PURPOSE
 
-測試自架 FRP Server，請 Genimi 4 Neon (Thinking Level High) 寫個簡易伺服器
+測試自架 FRP Server，請 Gemini 4 Neon (Thinking Level High) 寫個簡易伺服器
 
 ## PROMPT
 
