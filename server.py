@@ -122,7 +122,7 @@ def validate_item(item, source_file):
     - a question set (e.g. a mock exam): content may be empty or missing
     Questions are multiple choice (options + answer_index) or open answer (answer text).
     """
-    for key in ("id", "category", "title", "quiz"):
+    for key in ("id", "category", "title"):
         if key not in item:
             return False, f"{source_file}: 缺少必要欄位 '{key}'"
     iid = str(item["id"])
@@ -135,8 +135,12 @@ def validate_item(item, source_file):
         return False, f"{source_file} ({iid}): content 必須是文字陣列"
     item["content"] = content
     item.setdefault("summary", "")
-    if not isinstance(item["quiz"], list) or len(item["quiz"]) == 0:
-        return False, f"{source_file} ({iid}): quiz 必須為非空陣列"
+    if item.get("quiz") is None:
+        item["quiz"] = []
+    if not isinstance(item["quiz"], list):
+        return False, f"{source_file} ({iid}): quiz 必須是陣列"
+    if not item["quiz"] and not content:
+        return False, f"{source_file} ({iid}): 沒有內文也沒有題目"
     for idx, q in enumerate(item["quiz"]):
         if not isinstance(q, dict) or not isinstance(q.get("question"), str):
             return False, f"{source_file} ({iid}): 第 {idx + 1} 題缺少 question"

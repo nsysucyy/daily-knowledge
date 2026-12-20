@@ -302,7 +302,7 @@ function renderArticle(it, isToday) {
   if (it.collection) crumbs.push(`<span>›</span>`, `<a href="${cURL(it.collection)}" data-link>${esc(it.collection)}</a>`);
   const metaTags = [
     it.read_time_min && (it.content || []).length ? `<span class="tag">⏱ ${it.read_time_min} 分鐘</span>` : "",
-    `<span class="tag">📝 ${nQ} 題</span>`,
+    nQ ? `<span class="tag">📝 ${nQ} 題</span>` : `<span class="tag">📄 筆記</span>`,
     done && done.total ? `<span class="tag" style="color:var(--ok)">✓ 上次 ${done.score}/${done.total}</span>` : (done ? `<span class="tag" style="color:var(--ok)">✓ 看過</span>` : "")
   ].join("");
   let head;
@@ -323,10 +323,10 @@ function renderArticle(it, isToday) {
     <div class="submitbar">${nM ? `<button class="btn pri" id="submit">交卷看結果</button>` : ""}
       ${done && done.answers && done.answers.length ? `<button class="btn" id="last">看上次作答</button>` : ""}
       <button class="btn ghost hidden" id="retry">重新作答</button></div></div>`;
-  mount(head + prose + quiz + relatedHTML(it), it.title);
+  mount(head + prose + (nQ ? quiz : "") + relatedHTML(it), it.title);
   if (isToday) history.replaceState({}, "", "/");
-  setupQuiz(it);
-  $("#share").onclick = async () => {
+  if (nQ) setupQuiz(it);
+  if ($("#share")) $("#share").onclick = async () => {
     const url = location.origin + kURL(it.id);
     if (navigator.share) { try { await navigator.share({ title: it.title, url }); return; } catch {} }
     try { await navigator.clipboard.writeText(url); toast("已複製這篇的網址"); } catch { prompt("這篇的網址", url); }
@@ -350,7 +350,7 @@ function relatedHTML(it) {
 function itemHTML(x, i) {
   const d = progress[x.id];
   return `<a class="item" href="${kURL(x.id)}" data-link style="--i:${i}"><span class="ic">${iconFor(x.category)}</span><span class="bd"><div class="tt">${rich(x.title)}</div>
-    <div class="sb">${esc(x.category)}${x.collection ? " · " + esc(x.collection) : ""} · ${x.quiz.length} 題</div></span>${d ? `<span class="done">${d.total ? d.score + "/" + d.total : "✓"}</span>` : ""}</a>`;
+    <div class="sb">${esc(x.category)}${x.collection ? " · " + esc(x.collection) : ""} · ${x.quiz.length ? x.quiz.length + " 題" : "筆記"}</div></span>${d ? `<span class="done">${d.total ? d.score + "/" + d.total : "✓"}</span>` : ""}</a>`;
 }
 
 /* ---------- quiz ---------- */
