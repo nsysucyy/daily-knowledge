@@ -1,778 +1,496 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Daily Knowledge｜每日新知</title>
-  <style>
-    :root {
-      --bg: #f6f7f9;
-      --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --ok-bg: #ecfdf5;
-      --ok-border: #10b981;
-      --ok-text: #065f46;
-      --err-bg: #fef2f2;
-      --err-border: #ef4444;
-      --err-text: #991b1b;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.75;
-    }
-    header {
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    .header-inner {
-      max-width: 1040px;
-      margin: 0 auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand { font-weight: 700; font-size: 1.1rem; }
-    .nav-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .stat-pill {
-      font-size: 0.85rem;
-      background: #eff6ff;
-      color: var(--primary);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    .user-pill {
-      font-size: 0.85rem;
-      background: #f3f4f6;
-      color: #111827;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    button {
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
-      padding: 7px 13px;
-      border-radius: 8px;
-      font-size: 0.88rem;
-      transition: all 0.15s ease;
-    }
-    button:hover { background: #f3f4f6; }
-    button.primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-      font-weight: 600;
-    }
-    button.primary:hover { background: var(--primary-hover); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    main {
-      max-width: 840px;
-      margin: 26px auto 64px;
-      padding: 0 16px;
-    }
-    .warning-box {
-      background: #fffbeb;
-      border: 1px solid #f59e0b;
-      color: #92400e;
-      padding: 12px 16px;
-      border-radius: 10px;
-      margin-bottom: 18px;
-      font-size: 0.9rem;
-    }
-    .success-box {
-      background: var(--ok-bg);
-      border: 1px solid var(--ok-border);
-      color: var(--ok-text);
-      padding: 12px 16px;
-      border-radius: 10px;
-      margin-top: 14px;
-      font-size: 0.92rem;
-    }
-    .error-box {
-      background: var(--err-bg);
-      border: 1px solid var(--err-border);
-      color: var(--err-text);
-      padding: 12px 16px;
-      border-radius: 10px;
-      margin-top: 14px;
-      font-size: 0.92rem;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 26px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
-      margin-bottom: 20px;
-    }
-    .meta {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .tag {
-      background: #eef2ff;
-      color: #3730a3;
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    .done-badge {
-      background: var(--ok-bg);
-      color: var(--ok-text);
-      border: 1px solid var(--ok-border);
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    h1 { margin: 4px 0 12px; font-size: 1.7rem; line-height: 1.35; }
-    .summary {
-      background: #f9fafb;
-      border-left: 4px solid var(--primary);
-      padding: 12px 16px;
-      border-radius: 0 8px 8px 0;
-      margin: 16px 0 22px;
-      font-weight: 500;
-    }
-    .article-body p { margin: 0 0 14px; font-size: 1.02rem; }
-    .takeaways {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 20px;
-      margin-top: 22px;
-    }
-    .takeaways h3 { margin: 0 0 8px; font-size: 1rem; }
-    .takeaways ul { margin: 0; padding-left: 20px; }
-    .action-bar {
-      margin-top: 24px;
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .quiz-item {
-      border-top: 1px solid var(--border);
-      padding-top: 20px;
-      margin-top: 20px;
-    }
-    .quiz-item:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-    .quiz-q { font-weight: 600; margin-bottom: 12px; font-size: 1.04rem; }
-    .options { display: grid; gap: 10px; }
-    .option-label {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      padding: 11px 14px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      cursor: pointer;
-    }
-    .option-label:hover { background: #f9fafb; border-color: #cbd5e1; }
-    .option-label.correct { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
-    .option-label.wrong { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
-    .explanation {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 8px;
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      font-size: 0.94rem;
-    }
-    .score-banner {
-      padding: 16px;
-      border-radius: 10px;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      margin-bottom: 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    .library-controls { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-    .library-controls select, .library-controls input, .text-input {
-      padding: 8px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.92rem;
-    }
-    .lib-list { display: grid; gap: 12px; }
-    .lib-item {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 20px;
-      cursor: pointer;
-    }
-    .lib-item:hover { border-color: var(--primary); }
-    .drop-zone {
-      border: 2px dashed #93c5fd;
-      background: #f8fafc;
-      border-radius: 12px;
-      padding: 28px 18px;
-      text-align: center;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    .drop-zone.dragover { background: #eff6ff; border-color: var(--primary); }
-    .file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .file-chip {
-      background: #eef2ff;
-      color: #3730a3;
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-    }
-    textarea.json-box {
-      width: 100%;
-      min-height: 220px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.88rem;
-      padding: 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      resize: vertical;
-    }
-    .hidden { display: none; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#14161b" media="(prefers-color-scheme: dark)" />
+<title>每日知識</title>
+<style>
+:root {
+  --bg: #f7f6f3; --card: #ffffff; --card2: #fbfaf8; --text: #1d2129; --muted: #6b7280; --line: #e7e5e0;
+  --pri: #4f46e5; --pri-soft: #eef0ff; --pri-ink: #3730a3;
+  --ok: #0f9f6e; --ok-soft: #e7f7ef; --bad: #d64545; --bad-soft: #fdeeee; --warn-soft: #fff6e0;
+  --shadow: 0 1px 2px rgba(20,20,40,.04), 0 6px 24px rgba(20,20,40,.06);
+  --r: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161b; --card: #1c1f26; --card2: #20242c; --text: #e8e9ec; --muted: #9aa0ab; --line: #2c313a;
+    --pri: #8b8cff; --pri-soft: #262a45; --pri-ink: #c7c8ff;
+    --ok: #3ecf8e; --ok-soft: #173126; --bad: #ff7a7a; --bad-soft: #3a1f22; --warn-soft: #3a3220;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.75;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif; }
+a { color: var(--pri); text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* header */
+header { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--line); }
+.hbar { max-width: 760px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.05rem; color: var(--text); letter-spacing: .02em; }
+.logo { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-size: .9rem;
+  background: linear-gradient(135deg, #6366f1, #a855f7); box-shadow: 0 4px 12px rgba(99,102,241,.35); }
+nav.tabs { display: flex; gap: 4px; margin-left: auto; }
+nav.tabs a { padding: 6px 12px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: .92rem; transition: background .2s, color .2s; }
+nav.tabs a.on { background: var(--pri-soft); color: var(--pri-ink); }
+.who { display: flex; gap: 6px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: .9rem;
+  transition: transform .12s, background .2s, border-color .2s; }
+.btn:active { transform: scale(.96); }
+.btn.pri { background: var(--pri); border-color: var(--pri); color: #fff; }
+.btn.ghost { background: transparent; }
+.pill { font-size: .8rem; padding: 3px 10px; border-radius: 999px; background: var(--pri-soft); color: var(--pri-ink); font-weight: 700; white-space: nowrap; }
+
+main { max-width: 760px; margin: 0 auto; padding: 18px 16px 80px; }
+.view { animation: enter .42s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.stagger > * { animation: enter .45s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 20px; margin-bottom: 14px; }
+.muted { color: var(--muted); }
+.small { font-size: .86rem; }
+h1 { font-size: 1.6rem; line-height: 1.35; margin: 6px 0 10px; letter-spacing: .01em; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.crumbs { font-size: .85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--pri); }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+  background: var(--card2); border: 1px solid var(--line); color: var(--muted); }
+.tag.today { background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; border: 0; box-shadow: 0 4px 14px rgba(124,58,237,.3); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.summary { font-size: 1.05rem; color: var(--muted); margin: 0 0 4px; }
+.prose p { margin: 0 0 14px; white-space: pre-wrap; }
+.take { background: var(--pri-soft); border-radius: 12px; padding: 14px 16px; margin-top: 6px; }
+.take b { color: var(--pri-ink); }
+.take ul { margin: 6px 0 0; padding-left: 1.2em; }
+.pre { white-space: pre-wrap; }
+pre.cb { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86rem; line-height: 1.45; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; overflow-x: auto; white-space: pre; font-weight: 400; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
+
+/* question index */
+.qindex { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.qindex a { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: .85rem;
+  background: var(--card2); border: 1px solid var(--line); color: var(--text); transition: transform .15s, background .2s; }
+.qindex a:active { transform: scale(.92); }
+.qindex a.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.qindex a.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+
+/* questions */
+.q { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; background: var(--card2); scroll-margin-top: 80px; transition: border-color .3s, box-shadow .3s; }
+.q.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 35%, transparent); }
+.qh { display: flex; gap: 10px; align-items: flex-start; }
+.qn { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: var(--pri-soft); color: var(--pri-ink); }
+.qt { flex: 1; font-weight: 600; white-space: pre-wrap; }
+.opts { display: grid; gap: 8px; margin-top: 12px; }
+.opt { text-align: left; border: 1.5px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start;
+  transition: border-color .2s, background .2s, transform .12s; }
+.opt:active { transform: scale(.985); }
+.opt .k { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: .78rem; font-weight: 700; color: var(--muted); transition: all .2s; }
+.opt.sel { border-color: var(--pri); background: var(--pri-soft); }
+.opt.sel .k { background: var(--pri); border-color: var(--pri); color: #fff; }
+.opt.right { border-color: var(--ok); background: var(--ok-soft); }
+.opt.right .k { background: var(--ok); border-color: var(--ok); color: #fff; }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); animation: shake .35s; }
+.opt.wrong .k { background: var(--bad); border-color: var(--bad); color: #fff; }
+.opts.locked .opt { cursor: default; }
+@keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.exp { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); border-left: 3px solid var(--pri); white-space: pre-wrap; font-size: .95rem; animation: enter .35s both; }
+.exp.ok { border-left-color: var(--ok); } .exp.bad { border-left-color: var(--bad); }
+.ans { margin-top: 10px; }
+.ans summary { cursor: pointer; font-weight: 700; color: var(--pri); list-style: none; display: inline-flex; gap: 6px; align-items: center; }
+.ans summary::-webkit-details-marker { display: none; }
+.ans[open] summary .chev { transform: rotate(90deg); }
+.chev { transition: transform .2s; display: inline-block; }
+
+.submitbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.score { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); margin-bottom: 12px; animation: enter .4s both; }
+.ring { width: 58px; height: 58px; flex: none; }
+.ring circle { fill: none; stroke-width: 7; }
+.ring .bg { stroke: var(--line); }
+.ring .fg { stroke: var(--ok); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 1s cubic-bezier(.2,.7,.2,1); }
+
+/* lists */
+.search { width: 100%; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 1rem; outline: none; transition: border-color .2s, box-shadow .2s; }
+.search:focus { border-color: var(--pri); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pri) 18%, transparent); }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: .86rem; font-weight: 600; color: var(--muted); transition: all .2s; }
+.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.seg { display: inline-flex; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin: 8px 0 12px; }
+.seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; color: var(--muted); transition: all .2s; }
+.seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.item { display: flex; gap: 12px; align-items: center; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; color: var(--text);
+  transition: transform .15s, border-color .2s, box-shadow .2s; }
+.item:hover { border-color: color-mix(in srgb, var(--pri) 45%, var(--line)); box-shadow: var(--shadow); }
+.item:active { transform: scale(.99); }
+.item .ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.1rem; background: var(--pri-soft); }
+.item .bd { flex: 1; min-width: 0; }
+.item .tt { font-weight: 700; line-height: 1.45; }
+.item .sb { font-size: .82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.done { flex: none; font-size: .78rem; font-weight: 700; color: var(--ok); background: var(--ok-soft); padding: 2px 8px; border-radius: 999px; }
+.colls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.coll { padding: 16px; border-radius: 16px; color: #fff; position: relative; overflow: hidden; min-height: 104px; display: flex; flex-direction: column; justify-content: space-between;
+  box-shadow: 0 8px 22px rgba(30,30,60,.18); transition: transform .2s; }
+.coll:active { transform: scale(.98); }
+.coll::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.14); }
+.coll .ct { font-weight: 800; line-height: 1.4; position: relative; z-index: 1; }
+.coll .cs { font-size: .82rem; opacity: .9; position: relative; z-index: 1; }
+.bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.3); overflow: hidden; margin-top: 8px; position: relative; z-index: 1; }
+.bar i { display: block; height: 100%; background: #fff; border-radius: 99px; width: 0; transition: width .9s cubic-bezier(.2,.7,.2,1); }
+.sec { font-size: .8rem; font-weight: 800; color: var(--muted); letter-spacing: .08em; margin: 18px 2px 8px; }
+.nextprev { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nextprev a { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: .9rem; }
+.nextprev a span { display: block; font-size: .75rem; color: var(--muted); }
+.nextprev .r { text-align: right; grid-column: 2; }
+.hero { padding: 22px 20px; border-radius: 20px; margin-bottom: 14px; color: #fff; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 120%); box-shadow: 0 12px 30px rgba(79,70,229,.28); }
+.hero .blob { position: absolute; border-radius: 50%; filter: blur(2px); background: rgba(255,255,255,.12); animation: float 9s ease-in-out infinite; }
+@keyframes float { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-12px, 10px); } }
+.hero h1 { color: #fff; margin: 8px 0 6px; position: relative; }
+.hero p { margin: 0; opacity: .92; position: relative; }
+.hero .meta { position: relative; }
+.hero .tag { background: rgba(255,255,255,.18); color: #fff; border: 0; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px;
+  font-size: .9rem; font-weight: 600; opacity: 0; transition: all .3s; z-index: 50; pointer-events: none; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+textarea.json { width: 100%; min-height: 220px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); padding: 12px; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; }
+input.txt { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); }
+.empty { text-align: center; padding: 40px 10px; color: var(--muted); }
+.skel { height: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--line), var(--card2), var(--line)); background-size: 200% 100%; animation: sk 1.2s infinite; margin: 10px 0; }
+@keyframes sk { to { background-position: -200% 0; } }
+@media (max-width: 520px) { h1 { font-size: 1.38rem; } .card { padding: 16px; } nav.tabs a { padding: 6px 10px; } .brand span.t { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <div class="brand">Daily Knowledge</div>
-      <div class="nav-actions">
-        <span id="progress-pill" class="stat-pill">已完成 0 / 0</span>
-        <button id="btn-today">今日知識</button>
-        <button id="btn-random">隨機一篇</button>
-        <button id="btn-library">知識庫目錄</button>
-        <button id="btn-upload" class="hidden">上傳題庫</button>
-        <span id="auth-slot"></span>
-      </div>
-    </div>
-  </header>
+<header>
+  <div class="hbar">
+    <a class="brand" href="/" data-link><span class="logo">知</span><span class="t">每日知識</span></a>
+    <nav class="tabs">
+      <a href="/" data-link data-tab="home">今日</a>
+      <a href="/library" data-link data-tab="library">題庫</a>
+      <a href="/upload" data-link data-tab="upload" id="tab-upload" class="hidden">上傳</a>
+    </nav>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<main id="app"><div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div></main>
+<div class="toast" id="toast"></div>
+<script>
+const STORAGE_KEY = "daily_knowledge_progress_v2";
+const ICONS = ["📘","🧠","🔬","📊","🧩","🌱","⚙️","🧮","📐","💡","🗺️","🎯"];
+const GRADS = [["#4f46e5","#7c3aed"],["#0ea5e9","#6366f1"],["#059669","#0ea5e9"],["#db2777","#f97316"],["#7c3aed","#db2777"],["#0f766e","#65a30d"],["#ea580c","#e11d48"],["#334155","#6366f1"]];
+let items = [], byId = {}, progress = {}, auth = { authenticated: false };
+const $ = s => document.querySelector(s);
+const app = $("#app");
 
-  <main>
-    <div id="error-banner" class="warning-box hidden"></div>
-    <div id="view-article"></div>
-    <div id="view-library" class="hidden"></div>
-    <div id="view-upload" class="hidden"></div>
-  </main>
+function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function rich(s) {
+  // ```block``` → monospace block (keeps ASCII diagrams aligned); `x` → inline code
+  return String(s ?? "").split("```").map((part, i, arr) => {
+    if (i % 2) return `<pre class="cb">${esc(part.replace(/^[a-z]*\n/, "").replace(/\n$/, ""))}</pre>`;
+    if (i > 0) part = part.replace(/^\n/, "");
+    if (i < arr.length - 1) part = part.replace(/\n$/, "");
+    return esc(part).replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  }).join("");
+}
+function hash(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function iconFor(cat) { return ICONS[hash(cat) % ICONS.length]; }
+function gradFor(name) { const g = GRADS[hash(name) % GRADS.length]; return `linear-gradient(135deg, ${g[0]}, ${g[1]})`; }
+function kURL(id) { return "/k/" + encodeURIComponent(id); }
+function cURL(name) { return "/c/" + encodeURIComponent(name); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 1800); }
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function isMCQ(q) { return Array.isArray(q.options); }
+function mcqCount(it) { return it.quiz.filter(isMCQ).length; }
 
-  <script>
-    const STORAGE_KEY = "daily_knowledge_progress_v2";
-    let authState = { authenticated: false, oauth_configured: false, user: null, can_upload: false };
-    let dbItems = [];
-    let progressMap = {};
-    let currentItem = null;
-    let selectedUploadFiles = [];
+function pickToday() {
+  if (!items.length) return null;
+  const t = today();
+  const exact = items.find(i => i.date === t);
+  if (exact) return exact;
+  const pool = items.filter(i => (i.content || []).length);   // daily pick prefers articles
+  const base = pool.length ? pool : items;
+  const unread = base.filter(i => !progress[i.id]);
+  const cand = unread.length ? unread : base;
+  return cand[hash(t) % cand.length];
+}
+function collOrder(name) {
+  return items.filter(i => i.collection === name)
+    .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.id).localeCompare(String(b.id), "zh-Hant", { numeric: true }));
+}
 
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
+/* ---------- progress ---------- */
+function localProgress() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { return {}; } }
+async function saveProgress(id, score, total, answers) {
+  const entry = { score, total, answers, attempts: (progress[id]?.attempts || 0) + 1, updatedAt: new Date().toISOString() };
+  if (auth.authenticated) {
+    try {
+      const r = await fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item_id: id, score, total, answers }) });
+      if (r.ok) { const d = await r.json(); entry.attempts = d.attempts; entry.updatedAt = d.updatedAt; }
+    } catch {}
+  } else {
+    const p = localProgress(); p[id] = entry; localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+  }
+  progress[id] = entry;
+}
 
-    function loadLocalProgress() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-      catch { return {}; }
-    }
+/* ---------- router ---------- */
+function go(url, replace) { if (replace) history.replaceState({}, "", url); else history.pushState({}, "", url); route(); }
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[data-link]");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin) return;
+  e.preventDefault();
+  if (u.pathname === location.pathname && u.search === location.search && u.hash) { jumpTo(u.hash.slice(1)); history.replaceState({}, "", u.href); return; }
+  go(u.pathname + u.search + u.hash);
+});
+window.addEventListener("popstate", route);
 
-    function saveLocalProgress(id, entry) {
-      const p = loadLocalProgress();
-      p[id] = entry;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-    }
+function setTab(name) { document.querySelectorAll("nav.tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === name)); }
+function mount(html, title) {
+  app.innerHTML = `<div class="view">${html}</div>`;
+  document.title = title ? `${title}｜每日知識` : "每日知識";
+}
+function jumpTo(id) {
+  const el = document.getElementById(id); if (!el) return;
+  el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  if (el.classList.contains("q")) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1200); }
+}
 
-    async function persistProgress(itemId, score, total, answers) {
-      const entry = {
-        score,
-        total,
-        answers,
-        attempts: (progressMap[itemId]?.attempts || 0) + 1,
-        updatedAt: new Date().toISOString()
-      };
-      if (authState.authenticated) {
-        const res = await fetch("/api/progress", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ item_id: itemId, score, total, answers })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          entry.attempts = data.attempts;
-          entry.updatedAt = data.updatedAt;
-        }
-      } else {
-        saveLocalProgress(itemId, entry);
+function route() {
+  const p = decodeURIComponent(location.pathname);
+  if (p.startsWith("/k/")) { setTab(""); return viewArticle(p.slice(3)); }
+  if (p.startsWith("/c/")) { setTab("library"); return viewCollection(p.slice(3)); }
+  if (p === "/library") { setTab("library"); return viewLibrary(); }
+  if (p === "/upload") { setTab("upload"); return viewUpload(); }
+  setTab("home"); return viewHome();
+}
+
+/* ---------- views ---------- */
+function viewHome() {
+  const it = pickToday();
+  if (!it) return mount(`<div class="empty">題庫還是空的。</div>`);
+  renderArticle(it, true);
+}
+
+function viewArticle(id) {
+  const it = byId[id];
+  if (!it) return mount(`<div class="card empty"><div style="font-size:2rem">🔍</div><p>找不到這篇（${esc(id)}）。</p><a class="btn" href="/library" data-link>回題庫</a></div>`, "找不到");
+  renderArticle(it, false);
+}
+
+function renderArticle(it, isToday) {
+  const done = progress[it.id];
+  const nQ = it.quiz.length, nM = mcqCount(it);
+  const crumbs = [`<a href="/library" data-link>題庫</a>`, `<span>›</span>`, `<a href="/library?cat=${encodeURIComponent(it.category)}" data-link>${esc(it.category)}</a>`];
+  if (it.collection) crumbs.push(`<span>›</span>`, `<a href="${cURL(it.collection)}" data-link>${esc(it.collection)}</a>`);
+  const metaTags = [
+    it.read_time_min && (it.content || []).length ? `<span class="tag">⏱ ${it.read_time_min} 分鐘</span>` : "",
+    `<span class="tag">📝 ${nQ} 題</span>`,
+    done && done.total ? `<span class="tag" style="color:var(--ok)">✓ 上次 ${done.score}/${done.total}</span>` : (done ? `<span class="tag" style="color:var(--ok)">✓ 看過</span>` : "")
+  ].join("");
+  let head;
+  if (isToday) {
+    head = `<div class="hero"><div class="blob" style="width:160px;height:160px;right:-40px;top:-50px"></div><div class="blob" style="width:90px;height:90px;right:60px;bottom:-40px;animation-delay:-3s"></div>
+      <div class="meta"><span class="tag">✨ 今日一題 · ${today().slice(5).replace("-", "/")}</span><span class="tag">${esc(it.category)}</span></div>
+      <h1>${rich(it.title)}</h1>${it.summary ? `<p>${rich(it.summary)}</p>` : ""}
+      <div class="meta" style="margin-top:12px">${metaTags.replace(/class="tag"/g, 'class="tag"')}</div></div>`;
+  } else {
+    head = `<div class="card"><div class="crumbs">${crumbs.join("")}</div><h1>${rich(it.title)}</h1>${it.summary ? `<p class="summary">${rich(it.summary)}</p>` : ""}<div class="meta">${metaTags}</div></div>`;
+  }
+  const prose = (it.content || []).length ? `<div class="card prose">${it.content.map(p => `<p>${rich(p)}</p>`).join("")}
+    ${(it.key_takeaways || []).length ? `<div class="take"><b>重點整理</b><ul>${it.key_takeaways.map(k => `<li>${rich(k)}</li>`).join("")}</ul></div>` : ""}</div>` : "";
+  const quiz = `<div class="card" id="quiz"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 style="margin:0">這篇的題目</h2><span class="pill">${nQ} 題</span>
+      <button class="btn ghost" id="share" style="margin-left:auto">🔗 分享</button></div>
+    <div class="qindex" id="qindex">${it.quiz.map((q, i) => `<a href="#q${i+1}" data-link>${i+1}</a>`).join("")}</div>
+    <div id="scorebox"></div><div id="qs"></div>
+    <div class="submitbar">${nM ? `<button class="btn pri" id="submit">交卷看結果</button>` : ""}
+      ${done && done.answers && done.answers.length ? `<button class="btn" id="last">看上次作答</button>` : ""}
+      <button class="btn ghost hidden" id="retry">重新作答</button></div></div>`;
+  mount(head + prose + quiz + relatedHTML(it), it.title);
+  if (isToday) history.replaceState({}, "", "/");
+  setupQuiz(it);
+  $("#share").onclick = async () => {
+    const url = location.origin + kURL(it.id);
+    if (navigator.share) { try { await navigator.share({ title: it.title, url }); return; } catch {} }
+    try { await navigator.clipboard.writeText(url); toast("已複製這篇的網址"); } catch { prompt("這篇的網址", url); }
+  };
+  if (location.hash) setTimeout(() => jumpTo(location.hash.slice(1)), 60); else window.scrollTo(0, 0);
+}
+
+function relatedHTML(it) {
+  let out = "";
+  if (it.collection) {
+    const list = collOrder(it.collection), i = list.findIndex(x => x.id === it.id);
+    const prev = list[i - 1], next = list[i + 1];
+    if (prev || next) out += `<div class="nextprev" style="margin-bottom:14px">${prev ? `<a href="${kURL(prev.id)}" data-link><span>‹ 上一篇</span>${esc(prev.title)}</a>` : ""}${next ? `<a class="r" href="${kURL(next.id)}" data-link><span>下一篇 ›</span>${esc(next.title)}</a>` : ""}</div>`;
+    out += `<div class="sec">同系列：${esc(it.collection)}（${list.length} 篇）</div><div class="stagger">${list.filter(x => x.id !== it.id).slice(0, 8).map((x, k) => itemHTML(x, k)).join("")}</div>`;
+  }
+  const same = items.filter(x => x.category === it.category && x.id !== it.id && (!it.collection || x.collection !== it.collection)).slice(0, 6);
+  if (same.length) out += `<div class="sec">同分類：${esc(it.category)}</div><div class="stagger">${same.map((x, k) => itemHTML(x, k)).join("")}</div>`;
+  return out;
+}
+
+function itemHTML(x, i) {
+  const d = progress[x.id];
+  return `<a class="item" href="${kURL(x.id)}" data-link style="--i:${i}"><span class="ic">${iconFor(x.category)}</span><span class="bd"><div class="tt">${rich(x.title)}</div>
+    <div class="sb">${esc(x.category)}${x.collection ? " · " + esc(x.collection) : ""} · ${x.quiz.length} 題</div></span>${d ? `<span class="done">${d.total ? d.score + "/" + d.total : "✓"}</span>` : ""}</a>`;
+}
+
+/* ---------- quiz ---------- */
+function setupQuiz(it) {
+  const qs = $("#qs"); let picks = it.quiz.map(() => null); let graded = false;
+  function draw() {
+    qs.innerHTML = it.quiz.map((q, i) => {
+      const head = `<div class="qh"><span class="qn">${i+1}</span><div class="qt">${rich(q.question)}</div></div>`;
+      if (!isMCQ(q)) {
+        return `<div class="q" id="q${i+1}">${head}<details class="ans"><summary><span class="chev">›</span>看答案</summary>
+          <div class="exp ok"><b>答案：</b>${rich(q.answer)}${q.explanation ? `\n${rich(q.explanation)}` : ""}</div></details></div>`;
       }
-      progressMap[itemId] = entry;
-      updateProgressPill();
-    }
-
-    function getTodayStr() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    }
-
-    function pickTodayItem() {
-      if (dbItems.length === 0) return null;
-      const today = getTodayStr();
-      const exact = dbItems.find(item => item.date === today);
-      if (exact) return exact;
-      const unread = dbItems.filter(item => !progressMap[item.id]);
-      const candidates = unread.length > 0 ? unread : dbItems;
-      let hash = 0;
-      for (let i = 0; i < today.length; i++) hash = (hash * 31 + today.charCodeAt(i)) >>> 0;
-      return candidates[hash % candidates.length];
-    }
-
-    function updateProgressPill() {
-      const doneCount = dbItems.filter(i => progressMap[i.id]).length;
-      document.getElementById("progress-pill").textContent = `已完成 ${doneCount} / ${dbItems.length}`;
-    }
-
-    function renderAuthSlot() {
-      const slot = document.getElementById("auth-slot");
-      const uploadBtn = document.getElementById("btn-upload");
-      uploadBtn.classList.toggle("hidden", !authState.can_upload);
-
-      if (authState.authenticated && authState.user) {
-        slot.innerHTML = `
-          <span class="user-pill">${escapeHtml(authState.user.username)}</span>
-          <button id="btn-logout">登出</button>
-        `;
-        document.getElementById("btn-logout").addEventListener("click", async () => {
-          await fetch("/auth/logout", { method: "POST" });
-          window.location.reload();
-        });
-      } else if (authState.oauth_configured) {
-        slot.innerHTML = `<button class="primary" id="btn-login">SSO 登入</button>`;
-        document.getElementById("btn-login").addEventListener("click", () => {
-          window.location.href = "/auth/login";
-        });
-      } else {
-        slot.innerHTML = `<span class="user-pill" title="尚未在 .env 設定 OAuth2">本機訪客模式</span>`;
-      }
-    }
-
-    function showView(name) {
-      document.getElementById("view-article").classList.toggle("hidden", name !== "article");
-      document.getElementById("view-library").classList.toggle("hidden", name !== "library");
-      document.getElementById("view-upload").classList.toggle("hidden", name !== "upload");
-    }
-
-    function renderArticle(item) {
-      currentItem = item;
-      showView("article");
-      const container = document.getElementById("view-article");
-      if (!item) {
-        container.innerHTML = `
-          <div class="card">
-            <h2>目前資料庫是空的</h2>
-            <p>請先登入並使用「上傳題庫」，或將 <code>.json</code> 檔放進 <code>data/</code> 資料夾。</p>
-          </div>`;
-        return;
-      }
-
-      const prev = progressMap[item.id];
-      const takeawaysHtml = Array.isArray(item.key_takeaways) && item.key_takeaways.length > 0
-        ? `<div class="takeaways">
-            <h3>核心重點</h3>
-            <ul>${item.key_takeaways.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
-           </div>`
-        : "";
-
-      container.innerHTML = `
-        <article class="card">
-          <div class="meta">
-            <span class="tag">${escapeHtml(item.category)}</span>
-            ${item.read_time_min ? `<span>預計閱讀 ${escapeHtml(item.read_time_min)} 分鐘</span>` : ""}
-            <span>ID: ${escapeHtml(item.id)}</span>
-            ${prev ? `<span class="done-badge">上次得分 ${prev.score}/${prev.total}（作答 ${prev.attempts || 1} 次）</span>` : ""}
-          </div>
-          <h1>${escapeHtml(item.title)}</h1>
-          <div class="summary">${escapeHtml(item.summary)}</div>
-          <div class="article-body">
-            ${item.content.map(p => `<p>${escapeHtml(p)}</p>`).join("")}
-          </div>
-          ${takeawaysHtml}
-          <div class="action-bar" id="unlock-bar">
-            ${prev && Array.isArray(prev.answers) && prev.answers.length === item.quiz.length
-              ? `<button id="btn-review-last">查看上次作答紀錄</button>`
-              : ""}
-            <button class="primary" id="btn-start-quiz">
-              ${prev ? "重新測驗" : "我讀完了，開始測驗"}（${item.quiz.length} 題）
-            </button>
-          </div>
-        </article>
-        <section id="quiz-section" class="card hidden"></section>
-      `;
-
-      document.getElementById("btn-start-quiz").addEventListener("click", () => {
-        document.getElementById("unlock-bar").classList.add("hidden");
-        renderQuiz(null);
-        document.getElementById("quiz-section").scrollIntoView({ behavior: "smooth" });
-      });
-
-      const reviewBtn = document.getElementById("btn-review-last");
-      if (reviewBtn) {
-        reviewBtn.addEventListener("click", () => {
-          document.getElementById("unlock-bar").classList.add("hidden");
-          renderQuiz(prev.answers);
-          document.getElementById("quiz-section").scrollIntoView({ behavior: "smooth" });
-        });
-      }
-    }
-
-    function renderQuiz(presetAnswers) {
-      const sec = document.getElementById("quiz-section");
-      sec.classList.remove("hidden");
-      const letters = ["A", "B", "C", "D", "E", "F"];
-      let submitted = false;
-
-      sec.innerHTML = `
-        <h2 style="margin-top:0;">${presetAnswers ? "上次作答紀錄回顧" : "隨堂測驗"}</h2>
-        <div id="score-slot"></div>
-        <form id="quiz-form">
-          ${currentItem.quiz.map((q, qi) => `
-            <div class="quiz-item" data-qi="${qi}">
-              <div class="quiz-q">${qi + 1}. ${escapeHtml(q.question)}</div>
-              <div class="options">
-                ${q.options.map((opt, oi) => `
-                  <label class="option-label" data-oi="${oi}">
-                    <input type="radio" name="q_${qi}" value="${oi}" ${presetAnswers && presetAnswers[qi] === oi ? "checked" : ""} />
-                    <span><strong>${letters[oi] || oi + 1}.</strong> ${escapeHtml(opt)}</span>
-                  </label>
-                `).join("")}
-              </div>
-              <div class="explanation hidden" id="exp_${qi}"></div>
-            </div>
-          `).join("")}
-          <div class="action-bar" id="quiz-actions">
-            <button type="submit" class="primary">送出答案</button>
-          </div>
-        </form>
-      `;
-
-      async function gradeAndShow(answers, saveToServer) {
-        submitted = true;
-        let score = 0;
-
-        currentItem.quiz.forEach((q, qi) => {
-          const chosen = answers[qi];
-          const isCorrect = chosen === q.answer_index;
-          if (isCorrect) score++;
-
-          const qBlock = sec.querySelector(`.quiz-item[data-qi="${qi}"]`);
-          qBlock.querySelectorAll("input").forEach(inp => inp.disabled = true);
-          qBlock.querySelectorAll(".option-label").forEach(lbl => {
-            const oi = Number(lbl.dataset.oi);
-            if (oi === q.answer_index) lbl.classList.add("correct");
-            else if (oi === chosen && !isCorrect) lbl.classList.add("wrong");
-          });
-
-          const exp = document.getElementById(`exp_${qi}`);
-          exp.classList.remove("hidden");
-          const chosenLabel = letters[chosen] || chosen + 1;
-          exp.innerHTML = `<strong>${isCorrect ? "答對了！" : `答錯了（你選了 ${chosenLabel}）。`}</strong> ${escapeHtml(q.explanation)}`;
-        });
-
-        if (saveToServer) {
-          await persistProgress(currentItem.id, score, currentItem.quiz.length, answers);
-        }
-
-        document.getElementById("score-slot").innerHTML = `
-          <div class="score-banner">
-            <div><strong>${saveToServer ? "本次結果" : "上次紀錄"}：${score} / ${currentItem.quiz.length} 題答對</strong></div>
-            <div style="display:flex;gap:8px;">
-              <button type="button" id="btn-retry">重新測驗</button>
-              <button type="button" class="primary" id="btn-next-unread">下一篇未讀</button>
-            </div>
-          </div>
-        `;
-        document.getElementById("quiz-actions").classList.add("hidden");
-
-        document.getElementById("btn-retry").addEventListener("click", () => renderQuiz(null));
-        document.getElementById("btn-next-unread").addEventListener("click", () => {
-          const next = dbItems.find(i => !progressMap[i.id] && i.id !== currentItem.id)
-            || dbItems[(dbItems.indexOf(currentItem) + 1) % dbItems.length];
-          renderArticle(next);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        });
-      }
-
-      if (presetAnswers) {
-        gradeAndShow(presetAnswers, false);
-        return;
-      }
-
-      document.getElementById("quiz-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (submitted) return;
-        const answers = [];
-        for (let i = 0; i < currentItem.quiz.length; i++) {
-          const checked = document.querySelector(`input[name="q_${i}"]:checked`);
-          if (!checked) {
-            alert(`第 ${i + 1} 題尚未作答！`);
-            return;
-          }
-          answers.push(Number(checked.value));
-        }
-        await gradeAndShow(answers, true);
-      });
-    }
-
-    function renderLibrary(filterCat = "ALL", filterStatus = "ALL", keyword = "") {
-      showView("library");
-      const container = document.getElementById("view-library");
-      const categories = [...new Set(dbItems.map(i => i.category))];
-
-      const filtered = dbItems.filter(item => {
-        const done = Boolean(progressMap[item.id]);
-        if (filterCat !== "ALL" && item.category !== filterCat) return false;
-        if (filterStatus === "DONE" && !done) return false;
-        if (filterStatus === "UNREAD" && done) return false;
-        const kw = keyword.trim().toLowerCase();
-        return !kw || item.title.toLowerCase().includes(kw) || item.summary.toLowerCase().includes(kw);
-      });
-
-      container.innerHTML = `
-        <div class="card">
-          <h2 style="margin-top:0;">知識庫目錄（共 ${dbItems.length} 篇）</h2>
-          <div class="library-controls">
-            <select id="cat-select">
-              <option value="ALL">全部分類</option>
-              ${categories.map(c => `<option value="${escapeHtml(c)}" ${c === filterCat ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
-            </select>
-            <select id="status-select">
-              <option value="ALL" ${filterStatus === "ALL" ? "selected" : ""}>全部狀態</option>
-              <option value="UNREAD" ${filterStatus === "UNREAD" ? "selected" : ""}>尚未作答</option>
-              <option value="DONE" ${filterStatus === "DONE" ? "selected" : ""}>已作答</option>
-            </select>
-            <input id="kw-input" type="text" placeholder="搜尋標題或摘要..." value="${escapeHtml(keyword)}" />
-          </div>
-          <div class="lib-list">
-            ${filtered.length === 0 ? "<p>沒有符合條件的知識卡片。</p>" : filtered.map(item => {
-              const p = progressMap[item.id];
-              return `
-                <div class="lib-item" data-id="${escapeHtml(item.id)}">
-                  <div class="meta">
-                    <span class="tag">${escapeHtml(item.category)}</span>
-                    ${p ? `<span class="done-badge">已答 ${p.score}/${p.total}</span>` : `<span>未讀</span>`}
-                    <span>題數：${item.quiz.length}</span>
-                    <span>檔案：${escapeHtml(item._source || "")}</span>
-                  </div>
-                  <div style="font-weight:700;font-size:1.06rem;margin-bottom:4px;">${escapeHtml(item.title)}</div>
-                  <div style="color:var(--muted);font-size:0.93rem;">${escapeHtml(item.summary)}</div>
-                </div>`;
-            }).join("")}
-          </div>
-        </div>
-      `;
-
-      const rerender = () => renderLibrary(
-        document.getElementById("cat-select").value,
-        document.getElementById("status-select").value,
-        document.getElementById("kw-input").value
-      );
-      document.getElementById("cat-select").addEventListener("change", rerender);
-      document.getElementById("status-select").addEventListener("change", rerender);
-      document.getElementById("kw-input").addEventListener("input", rerender);
-      container.querySelectorAll(".lib-item").forEach(el => {
-        el.addEventListener("click", () => {
-          const target = dbItems.find(i => i.id === el.dataset.id);
-          if (target) renderArticle(target);
-        });
-      });
-    }
-
-    function renderUploadView() {
-      showView("upload");
-      selectedUploadFiles = [];
-      const container = document.getElementById("view-upload");
-      container.innerHTML = `
-        <div class="card">
-          <h2 style="margin-top:0;">線上批次匯入 JSON 題庫</h2>
-          <p style="color:var(--muted);margin-top:-6px;">支援一次選取多個 <code>.json</code> 檔，或直接貼上包含多篇知識與題目的 JSON 陣列（單次上限 20 MB）。</p>
-
-          <h3>方式 A：拖曳或選擇多個 .json 檔案</h3>
-          <div id="drop-zone" class="drop-zone">
-            <div>點擊這裡選取檔案，或將多個 <code>.json</code> 檔直接拖曳到此處</div>
-            <input id="file-input" type="file" accept=".json,application/json" multiple class="hidden" />
-          </div>
-          <div id="file-chips" class="file-chips"></div>
-
-          <hr style="border:none;border-top:1px solid var(--border);margin:24px 0;" />
-
-          <h3>方式 B：直接貼上 Gemini 生成的 JSON</h3>
-          <div style="margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <label for="paste-filename">存檔名稱：</label>
-            <input id="paste-filename" class="text-input" type="text" placeholder="例如 bio_batch_01.json" />
-          </div>
-          <textarea id="paste-json" class="json-box" placeholder='貼上 [ { "id": "...", "title": "...", "quiz": [...] } ]'></textarea>
-
-          <div class="action-bar" style="justify-content:space-between;align-items:center;">
-            <label style="font-size:0.9rem;color:var(--muted);">
-              <input type="checkbox" id="chk-overwrite" /> 同名檔案直接覆蓋（不勾選則自動加時間戳避免覆蓋舊題庫）
-            </label>
-            <button id="btn-do-upload" class="primary">驗證並匯入題庫</button>
-          </div>
-          <div id="upload-result"></div>
-        </div>
-      `;
-
-      const dropZone = document.getElementById("drop-zone");
-      const fileInput = document.getElementById("file-input");
-      const chips = document.getElementById("file-chips");
-
-      function updateFileChips() {
-        chips.innerHTML = selectedUploadFiles.map(
-          f => `<span class="file-chip">${escapeHtml(f.name)} (${Math.max(1, Math.round(f.size / 1024))} KB)</span>`
-        ).join("");
-      }
-
-      dropZone.addEventListener("click", () => fileInput.click());
-      fileInput.addEventListener("change", (e) => {
-        selectedUploadFiles = Array.from(e.target.files || []);
-        updateFileChips();
-      });
-      dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
-      dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-      dropZone.addEventListener("drop", (e) => {
-        e.preventDefault();
-        dropZone.classList.remove("dragover");
-        selectedUploadFiles = Array.from(e.dataTransfer.files || []).filter(f => f.name.toLowerCase().endsWith(".json"));
-        updateFileChips();
-      });
-
-      document.getElementById("btn-do-upload").addEventListener("click", async () => {
-        const btn = document.getElementById("btn-do-upload");
-        const resultEl = document.getElementById("upload-result");
-        const payloadFiles = [];
-
-        for (const f of selectedUploadFiles) {
-          payloadFiles.push({ filename: f.name, content: await f.text() });
-        }
-
-        const pasted = document.getElementById("paste-json").value.trim();
-        if (pasted) {
-          const fname = document.getElementById("paste-filename").value.trim() || `paste_${Date.now()}.json`;
-          payloadFiles.push({ filename: fname, content: pasted });
-        }
-
-        if (payloadFiles.length === 0) {
-          resultEl.innerHTML = `<div class="error-box">請先選擇至少一個 .json 檔，或在下方貼上 JSON 內容。</div>`;
-          return;
-        }
-
-        btn.disabled = true;
-        btn.textContent = "驗證與寫入中...";
-        try {
-          const res = await fetch("/api/upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              files: payloadFiles,
-              overwrite: document.getElementById("chk-overwrite").checked
-            })
-          });
-          const data = await res.json();
-
-          let html = "";
-          if (data.ok) {
-            const list = data.saved_files.map(
-              s => `<li><code>${escapeHtml(s.filename)}</code>：匯入 ${s.items} 篇知識（共 ${s.questions} 題）</li>`
-            ).join("");
-            html += `<div class="success-box"><strong>匯入成功！共新增 ${data.total_items} 篇知識、${data.total_questions} 道測驗題：</strong><ul>${list}</ul></div>`;
-            selectedUploadFiles = [];
-            updateFileChips();
-            document.getElementById("paste-json").value = "";
-            await fetchDatabase(false);
-          }
-          if (data.errors && data.errors.length > 0) {
-            html += `<div class="error-box"><strong>部分項目驗證失敗（已略過）：</strong><br>${data.errors.map(escapeHtml).join("<br>")}</div>`;
-          } else if (!data.ok) {
-            html += `<div class="error-box">${escapeHtml(data.error || "匯入失敗")}</div>`;
-          }
-          resultEl.innerHTML = html;
-        } catch (err) {
-          resultEl.innerHTML = `<div class="error-box">上傳發生錯誤：${escapeHtml(err.message)}</div>`;
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "驗證並匯入題庫";
-        }
-      });
-    }
-
-    async function fetchAuthAndProgress() {
-      const meRes = await fetch("/api/me");
-      authState = await meRes.json();
-      renderAuthSlot();
-
-      if (authState.authenticated) {
-        const pRes = await fetch("/api/progress");
-        const pData = await pRes.json();
-        progressMap = pData.progress || {};
-      } else {
-        progressMap = loadLocalProgress();
-      }
-    }
-
-    async function fetchDatabase(goToday = true) {
-      const res = await fetch("/api/knowledge");
-      const data = await res.json();
-      dbItems = data.items || [];
-      updateProgressPill();
-
-      const errBanner = document.getElementById("error-banner");
-      if (data.errors && data.errors.length > 0) {
-        errBanner.classList.remove("hidden");
-        errBanner.innerHTML = `<strong>部分資料檔格式異常（已自動略過）：</strong><br>${data.errors.map(escapeHtml).join("<br>")}`;
-      } else {
-        errBanner.classList.add("hidden");
-      }
-      if (goToday) renderArticle(pickTodayItem());
-    }
-
-    document.getElementById("btn-today").addEventListener("click", () => renderArticle(pickTodayItem()));
-    document.getElementById("btn-random").addEventListener("click", () => {
-      if (dbItems.length === 0) return;
-      const pool = dbItems.length > 1 ? dbItems.filter(i => i.id !== currentItem?.id) : dbItems;
-      renderArticle(pool[Math.floor(Math.random() * pool.length)]);
+      const opts = q.options.map((o, k) => {
+        let cls = "opt";
+        if (graded) { if (k === q.answer_index) cls += " right"; else if (picks[i] === k) cls += " wrong"; }
+        else if (picks[i] === k) cls += " sel";
+        return `<button class="${cls}" data-q="${i}" data-k="${k}"><span class="k">${"ABCDEFGH"[k] || k+1}</span><span class="pre">${rich(o)}</span></button>`;
+      }).join("");
+      const ok = picks[i] === q.answer_index;
+      const exp = graded ? `<div class="exp ${ok ? "ok" : "bad"}"><b>${ok ? "✓ 答對" : picks[i] == null ? "沒作答" : "✗ 答錯"}</b>　正確答案 ${"ABCDEFGH"[q.answer_index]}${q.explanation ? `\n${rich(q.explanation)}` : ""}</div>` : "";
+      return `<div class="q" id="q${i+1}">${head}<div class="opts ${graded ? "locked" : ""}">${opts}</div>${exp}</div>`;
+    }).join("");
+    document.querySelectorAll("#qindex a").forEach((a, i) => {
+      a.classList.remove("ok", "bad");
+      if (graded && isMCQ(it.quiz[i])) a.classList.add(picks[i] === it.quiz[i].answer_index ? "ok" : "bad");
     });
-    document.getElementById("btn-library").addEventListener("click", () => renderLibrary());
-    document.getElementById("btn-upload").addEventListener("click", () => renderUploadView());
+  }
+  qs.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b || graded) return;
+    const i = +b.dataset.q, k = +b.dataset.k;
+    picks[i] = picks[i] === k ? null : k;
+    b.parentElement.querySelectorAll(".opt").forEach((x, j) => x.classList.toggle("sel", picks[i] === j));
+  });
+  function showScore(score, total, note) {
+    const pct = total ? score / total : 0, C = 2 * Math.PI * 24;
+    $("#scorebox").innerHTML = `<div class="score"><svg class="ring" viewBox="0 0 58 58"><circle class="bg" cx="29" cy="29" r="24"/><circle class="fg" cx="29" cy="29" r="24" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+      <div><div style="font-size:1.3rem;font-weight:800">${score} / ${total}</div><div class="muted small">${note}</div></div></div>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const fg = document.querySelector(".ring .fg"); if (fg) fg.style.strokeDashoffset = C * (1 - pct); }));
+  }
+  const submit = $("#submit"), retry = $("#retry"), last = $("#last");
+  if (submit) submit.onclick = async () => {
+    const unanswered = it.quiz.filter((q, i) => isMCQ(q) && picks[i] == null).length;
+    if (unanswered && !confirm(`還有 ${unanswered} 題選擇題沒作答，要交卷嗎？`)) return;
+    graded = true; draw();
+    const total = mcqCount(it), score = it.quiz.filter((q, i) => isMCQ(q) && picks[i] === q.answer_index).length;
+    showScore(score, total, score === total ? "全對，太強了 🎉" : "答錯的題目下面有詳解");
+    submit.classList.add("hidden"); retry.classList.remove("hidden"); if (last) last.classList.add("hidden");
+    await saveProgress(it.id, score, total, picks);
+    $("#scorebox").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  retry.onclick = () => { picks = it.quiz.map(() => null); graded = false; draw(); $("#scorebox").innerHTML = ""; retry.classList.add("hidden"); if (submit) submit.classList.remove("hidden"); };
+  if (last) last.onclick = () => {
+    const d = progress[it.id]; picks = it.quiz.map((_, i) => (d.answers || [])[i] ?? null); graded = true; draw();
+    showScore(d.score, d.total, `上次作答（共 ${d.attempts || 1} 次）`);
+    last.classList.add("hidden"); if (submit) submit.classList.add("hidden"); retry.classList.remove("hidden");
+  };
+  draw();
+}
 
-    (async () => {
-      await fetchAuthAndProgress();
-      await fetchDatabase(true);
-    })();
-  </script>
+/* ---------- library ---------- */
+function viewLibrary() {
+  const sp = new URLSearchParams(location.search);
+  let cat = sp.get("cat") || "", q = sp.get("q") || "", st = sp.get("st") || "all";
+  const cats = [...new Set(items.map(i => i.category))];
+  const colls = [...new Set(items.filter(i => i.collection).map(i => i.collection))];
+  const collCards = colls.map((c, k) => {
+    const list = collOrder(c), dn = list.filter(x => progress[x.id]).length, nq = list.reduce((s, x) => s + x.quiz.length, 0);
+    return `<a class="coll" href="${cURL(c)}" data-link style="background:${gradFor(c)};--i:${k}"><div class="ct">${esc(c)}</div><div><div class="cs">${list.length} 篇 · ${nq} 題 · 完成 ${dn}</div><div class="bar"><i data-w="${list.length ? dn / list.length * 100 : 0}"></i></div></div></a>`;
+  }).join("");
+  mount(`<input class="search" id="q" placeholder="🔎 搜尋標題、內容、題目" value="${esc(q)}" />
+    <div class="chips" id="cats"><button class="chip ${cat ? "" : "on"}" data-c="">全部 ${items.length}</button>${cats.map(c => `<button class="chip ${c === cat ? "on" : ""}" data-c="${esc(c)}">${iconFor(c)} ${esc(c)}</button>`).join("")}</div>
+    <div class="seg" id="st">${[["all","全部"],["todo","還沒做"],["done","做過"]].map(([k, l]) => `<button data-s="${k}" class="${st === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${colls.length && !cat && !q ? `<div class="sec">系列</div><div class="colls stagger">${collCards}</div>` : ""}
+    <div class="sec" id="cnt"></div><div id="list"></div>`, "題庫");
+  requestAnimationFrame(() => document.querySelectorAll(".bar i").forEach(b => b.style.width = b.dataset.w + "%"));
+  function draw() {
+    const kw = q.trim().toLowerCase();
+    const list = items.filter(i => (!cat || i.category === cat) && (st === "all" || (st === "done") === !!progress[i.id]) &&
+      (!kw || JSON.stringify([i.title, i.summary, i.content, i.quiz.map(x => x.question), i.collection]).toLowerCase().includes(kw)));
+    $("#cnt").textContent = `${list.length} 篇`;
+    $("#list").innerHTML = list.length ? `<div class="stagger">${list.map((x, k) => itemHTML(x, Math.min(k, 12))).join("")}</div>` : `<div class="empty">沒有符合的內容</div>`;
+  }
+  function sync() { const u = new URLSearchParams(); if (cat) u.set("cat", cat); if (q) u.set("q", q); if (st !== "all") u.set("st", st); history.replaceState({}, "", "/library" + (u.toString() ? "?" + u : "")); }
+  $("#q").addEventListener("input", e => { q = e.target.value; sync(); draw(); });
+  $("#cats").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; cat = b.dataset.c; document.querySelectorAll("#cats .chip").forEach(x => x.classList.toggle("on", x === b)); sync(); draw(); });
+  $("#st").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st = b.dataset.s; document.querySelectorAll("#st button").forEach(x => x.classList.toggle("on", x === b)); sync(); draw(); });
+  draw();
+}
+
+function viewCollection(name) {
+  const list = collOrder(name);
+  if (!list.length) return mount(`<div class="card empty"><p>找不到系列「${esc(name)}」。</p><a class="btn" href="/library" data-link>回題庫</a></div>`, "找不到");
+  const dn = list.filter(x => progress[x.id]).length, nq = list.reduce((s, x) => s + x.quiz.length, 0);
+  mount(`<div class="hero" style="background:${gradFor(name)}"><div class="blob" style="width:150px;height:150px;right:-40px;top:-40px"></div>
+      <div class="meta"><span class="tag">系列</span></div><h1>${esc(name)}</h1><p>${list.length} 篇 · ${nq} 題 · 完成 ${dn} 篇</p>
+      <div class="bar" style="background:rgba(255,255,255,.25)"><i data-w="${dn / list.length * 100}"></i></div></div>
+    <div class="stagger">${list.map((x, k) => itemHTML(x, k)).join("")}</div>`, name);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".bar i").forEach(b => b.style.width = b.dataset.w + "%")));
+  window.scrollTo(0, 0);
+}
+
+/* ---------- upload (admins) ---------- */
+function viewUpload() {
+  if (!auth.can_upload) return mount(`<div class="card empty"><p>需要登入並有上傳權限。</p></div>`, "上傳");
+  mount(`<div class="card"><h2>上傳題庫</h2><p class="muted small">貼上 JSON 陣列（每篇一個物件）。可以只有題目沒有內文（例如模擬考）；問答題用 <code>answer</code> 代替 <code>options</code>。</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><label class="small">存檔名稱 <input class="txt" id="fn" placeholder="例：ds-ch5-9" /></label>
+    <label class="small"><input type="checkbox" id="ow" /> 同名直接覆蓋</label></div>
+    <textarea class="json" id="js" placeholder='[ { "id": "...", "category": "...", "title": "...", "quiz": [ ... ] } ]'></textarea>
+    <div class="submitbar" style="margin-top:10px"><input type="file" id="files" accept=".json,application/json" multiple class="small" /><button class="btn pri" id="go">匯入</button></div>
+    <pre id="res" class="small pre" style="margin-top:10px"></pre></div>`, "上傳");
+  $("#go").onclick = async () => {
+    const files = [];
+    if ($("#js").value.trim()) files.push({ filename: ($("#fn").value.trim() || "upload") + ".json", content: $("#js").value });
+    for (const f of $("#files").files) files.push({ filename: f.name, content: await f.text() });
+    if (!files.length) return toast("沒有內容");
+    const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files, overwrite: $("#ow").checked }) });
+    const d = await r.json();
+    $("#res").textContent = d.ok ? `已存 ${d.total_items} 篇、${d.total_questions} 題\n${(d.errors || []).join("\n")}` : (d.error || (d.errors || []).join("\n"));
+    if (d.ok) { await loadData(); toast("匯入完成"); }
+  };
+}
+
+/* ---------- boot ---------- */
+function drawWho() {
+  const w = $("#who");
+  $("#tab-upload").classList.toggle("hidden", !auth.can_upload);
+  if (auth.authenticated) {
+    w.innerHTML = `<button class="btn ghost" id="lo" title="${esc(auth.user?.username)}">登出</button>`;
+    $("#lo").onclick = async () => { await fetch("/auth/logout", { method: "POST" }); location.reload(); };
+  } else if (auth.oauth_configured) {
+    w.innerHTML = `<button class="btn pri" id="li">登入</button>`;
+    $("#li").onclick = () => { location.href = "/auth/login?next=" + encodeURIComponent(location.pathname + location.search); };
+  } else w.innerHTML = "";
+}
+async function loadData() {
+  const d = await (await fetch("/api/knowledge")).json();
+  items = d.items || []; byId = Object.fromEntries(items.map(i => [String(i.id), i]));
+}
+(async () => {
+  try {
+    const [me] = await Promise.all([fetch("/api/me").then(r => r.json()).catch(() => ({})), loadData()]);
+    auth = me || {};
+    if (auth.authenticated) { const p = await fetch("/api/progress").then(r => r.json()).catch(() => ({})); progress = p.progress || {}; }
+    else progress = localProgress();
+  } catch (e) { app.innerHTML = `<div class="card empty">載入失敗，請重新整理。</div>`; return; }
+  drawWho(); route();
+})();
+</script>
 </body>
 </html>

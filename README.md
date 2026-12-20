@@ -1,3 +1,19 @@
+## v2（2026-12-20 改版）
+
+- **每一篇都有自己的網址**：`/k/<id>`（例 `https://dailyknowledge.on4g.org/k/stat-2026-01`），頁面列出這篇的所有題目（可點題號跳到 `#q3`）、同系列的上一篇／下一篇、同分類的其他篇。
+- **系列**：卡片加 `collection`（例 `"資料結構 模擬考"`）和 `order`（排序用的數字），系列頁在 `/c/<系列名稱>`。
+- 首頁還是**每日一題**；`/library` 是題庫（搜尋、分類、做過／還沒做）。
+- 登入後會回到原本那一頁。
+- **格式放寬**（舊的檔案照樣能用）：
+  - `content` 可以省略或空陣列 → 純題目（例如模擬考）。`summary`、`key_takeaways`、`read_time_min` 都可省略。
+  - 選擇題：`options` + `answer_index`（+ `explanation`）。
+  - 問答題／計算題：不給 `options`，改給 `answer`（文字，+ 可選 `explanation`），頁面上是「看答案」。
+  - 文字裡 `` `x` `` 是行內程式碼；用 ```` ``` ```` 包起來的區塊會用等寬字（樹、表格、程式碼排版不會歪）。
+  - `id` 只能用英數字、底線、點、連字號。
+- **直接推題目（不用網頁上傳）**：
+  - 在 NUC 上：`cd /home/math/dailyknowledge && sudo -u yyc python3 tools/push.py <pack> <檔案.json|->`，`--dry-run` 只檢查不存，`--delete <id> ...` 刪除。token 從 `.env` 讀，不會出現在指令裡。
+  - HTTP：`POST /api/push`，`Authorization: Bearer <DK_PUSH_TOKEN>`，body `{"pack": "ds-ch5-9", "items": [...], "delete": [], "dry_run": false}`；同 id 會覆蓋（upsert），寫進 `data/<pack>.json`，回傳每篇的網址。`DK_PUSH_TOKEN` 只放在 `.env`（不進 git）；沒設就是關閉。
+
 ## PURPOSE
 
 測試自架 FRP Server，請 Gemini 4 Neon (Thinking Level High) 寫個簡易伺服器

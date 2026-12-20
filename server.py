@@ -51,6 +51,11 @@ ADMIN_USERS = {
     for u in os.environ.get("ADMIN_USERS", "").split(",")
     if u.strip()
 }
+# Token for scripted pushes (POST /api/push). Empty = push API disabled. Never commit it.
+PUSH_TOKEN = os.environ.get("DK_PUSH_TOKEN", "")
+SPA_PREFIXES = ("/k/", "/c/")
+SPA_PATHS = ("/", "/index.html", "/library", "/upload")
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}$")
 
 SESSION_COOKIE = "dk_session"
 SESSION_TTL_SEC = 60 * 60 * 24 * 30  # 30 days
@@ -112,28 +117,40 @@ def can_user_upload(user):
 
 
 def validate_item(item, source_file):
-    required = ["id", "category", "title", "summary", "content", "quiz"]
-    for key in required:
+    """Validate one card. Two shapes are accepted:
+    - an article: content (paragraphs) + quiz
+    - a question set (e.g. a mock exam): content may be empty or missing
+    Questions are multiple choice (options + answer_index) or open answer (answer text).
+    """
+    for key in ("id", "category", "title", "quiz"):
         if key not in item:
             return False, f"{source_file}: 缺少必要欄位 '{key}'"
-
-    if not isinstance(item["content"], list) or len(item["content"]) == 0:
-        return False, f"{source_file} ({item.get('id')}): content 必須為非空陣列"
-
+    iid = str(item["id"])
+    if not ID_RE.match(iid):
+        return False, f"{source_file} ({iid}): id 只能用英數字、底線、點、連字號（最多 96 字）"
+    content = item.get("content", [])
+    if content is None:
+        content = []
+    if not isinstance(content, list) or not all(isinstance(c, str) for c in content):
+        return False, f"{source_file} ({iid}): content 必須是文字陣列"
+    item["content"] = content
+    item.setdefault("summary", "")
     if not isinstance(item["quiz"], list) or len(item["quiz"]) == 0:
-        return False, f"{source_file} ({item.get('id')}): quiz 必須為非空陣列"
-
+        return False, f"{source_file} ({iid}): quiz 必須為非空陣列"
     for idx, q in enumerate(item["quiz"]):
-        if not isinstance(q, dict) or not all(
-            k in q for k in ("question", "options", "answer_index", "explanation")
-        ):
-            return False, f"{source_file} ({item['id']}): 第 {idx + 1} 題缺少必要欄位"
-        if not isinstance(q["options"], list) or len(q["options"]) < 2:
-            return False, f"{source_file} ({item['id']}): 第 {idx + 1} 題 options 至少需 2 個選項"
-        ans = q["answer_index"]
-        if not isinstance(ans, int) or isinstance(ans, bool) or not (0 <= ans < len(q["options"])):
-            return False, f"{source_file} ({item['id']}): 第 {idx + 1} 題 answer_index 超出範圍"
-
+        if not isinstance(q, dict) or not isinstance(q.get("question"), str):
+            return False, f"{source_file} ({iid}): 第 {idx + 1} 題缺少 question"
+        if "options" in q:
+            if not isinstance(q["options"], list) or len(q["options"]) < 2:
+                return False, f"{source_file} ({iid}): 第 {idx + 1} 題 options 至少需 2 個選項"
+            ans = q.get("answer_index")
+            if not isinstance(ans, int) or isinstance(ans, bool) or not (0 <= ans < len(q["options"])):
+                return False, f"{source_file} ({iid}): 第 {idx + 1} 題 answer_index 超出範圍"
+        elif not isinstance(q.get("answer"), str) or not q["answer"].strip():
+            return False, f"{source_file} ({iid}): 第 {idx + 1} 題要有 options+answer_index（選擇題）或 answer（問答題）"
+    for key in ("collection", "summary"):
+        if key in item and item[key] is not None and not isinstance(item[key], str):
+            return False, f"{source_file} ({iid}): {key} 必須是文字"
     return True, None
 
 
@@ -306,7 +323,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        if path in ("/", "/index.html"):
+        if path in SPA_PATHS or path.startswith(SPA_PREFIXES):
             if not INDEX_FILE.exists():
                 self._send_bytes(404, "text/plain; charset=utf-8", b"index.html not found")
                 return
@@ -353,7 +370,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                 }
             self._send_json(200, {"authenticated": True, "progress": progress})
         elif path == "/auth/login":
-            self._handle_oauth_login()
+            self._handle_oauth_login(parsed.query)
         elif path == "/auth/callback":
             self._handle_oauth_callback(parsed.query)
         else:
@@ -373,10 +390,12 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             self._handle_save_progress()
         elif path == "/api/upload":
             self._handle_upload()
+        elif path == "/api/push":
+            self._handle_push()
         else:
             self._send_json(404, {"error": "Not Found"})
 
-    def _handle_oauth_login(self):
+    def _handle_oauth_login(self, query_str: str = ""):
         if not is_oauth_configured():
             self._send_bytes(
                 500,
@@ -412,7 +431,11 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                 "code_challenge_method": "S256",
             }
         )
-        self._redirect(f"{OIDC_AUTH_URL}?{params}")
+        nxt = urllib.parse.parse_qs(query_str).get("next", ["/"])[0]
+        if not (nxt.startswith("/") and not nxt.startswith("//")) or any(c in nxt for c in "\r\n;,"):
+            nxt = "/"
+        next_cookie = ("Set-Cookie", f"dk_next={urllib.parse.quote(nxt, safe='/')}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=600")
+        self._redirect(f"{OIDC_AUTH_URL}?{params}", [next_cookie])
 
     def _handle_oauth_callback(self, query_str: str):
         qs = urllib.parse.parse_qs(query_str)
@@ -503,7 +526,16 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                 (sid, user_id, username, email, expires_at),
             )
 
-        self._redirect("/", [self._cookie_header(sid, SESSION_TTL_SEC)])
+        back = "/"
+        try:
+            c = SimpleCookie(); c.load(self.headers.get("Cookie", ""))
+            if c.get("dk_next"):
+                cand = urllib.parse.unquote(c["dk_next"].value)
+                if cand.startswith("/") and not cand.startswith("//"):
+                    back = cand
+        except Exception:
+            pass
+        self._redirect(back, [self._cookie_header(sid, SESSION_TTL_SEC), ("Set-Cookie", "dk_next=; Path=/auth; Max-Age=0")])
 
     def _handle_save_progress(self):
         user = self._get_current_user()
@@ -624,6 +656,72 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                 "errors": errors,
             },
         )
+
+    def _handle_push(self):
+        """Scripted push: Authorization: Bearer <DK_PUSH_TOKEN>.
+        body: {"pack": "ds-ch5-9", "items": [...], "delete": ["id", ...], "dry_run": false}
+        Items are upserted by id into data/<pack>.json; other packs are untouched.
+        """
+        auth = self.headers.get("Authorization", "")
+        tok = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not PUSH_TOKEN or not tok or not secrets.compare_digest(tok, PUSH_TOKEN):
+            self._send_json(403, {"error": "push token 不正確或未啟用"})
+            return
+        body, err = self._read_json_body(max_bytes=MAX_UPLOAD_BYTES)
+        if err or not isinstance(body, dict):
+            self._send_json(400, {"error": err or "body 必須是 JSON 物件"})
+            return
+        pack = re.sub(r"[^A-Za-z0-9_\-]+", "_", str(body.get("pack") or "")).strip("_")[:80]
+        if not pack:
+            self._send_json(400, {"error": "需要 pack（存檔名稱，英數字）"})
+            return
+        items = body.get("items") or []
+        deletes = {str(x) for x in (body.get("delete") or [])}
+        if not isinstance(items, list):
+            self._send_json(400, {"error": "items 必須是陣列"})
+            return
+        errors, valid = [], []
+        for rec in items:
+            if not isinstance(rec, dict):
+                errors.append("items 內必須都是物件")
+                continue
+            ok, verr = validate_item(rec, pack)
+            if ok:
+                rec.pop("_source", None)
+                valid.append(rec)
+            else:
+                errors.append(verr)
+        if errors:
+            self._send_json(400, {"ok": False, "errors": errors})
+            return
+        target = DATA_DIR / f"{pack}.json"
+        existing = []
+        if target.exists():
+            try:
+                raw = json.loads(target.read_text(encoding="utf-8"))
+                existing = raw if isinstance(raw, list) else [raw]
+            except Exception as e:
+                self._send_json(500, {"error": f"現有檔案讀取失敗：{e}"})
+                return
+        by_id = {str(r.get("id")): r for r in existing if isinstance(r, dict)}
+        added = sum(1 for r in valid if str(r["id"]) not in by_id)
+        for r in valid:
+            by_id[str(r["id"])] = r
+        removed = [i for i in deletes if by_id.pop(i, None) is not None]
+        base = self._base_url()
+        result = {"ok": True, "pack": pack, "added": added, "updated": len(valid) - added,
+                  "deleted": len(removed), "total_in_pack": len(by_id),
+                  "urls": [f"{base}/k/{urllib.parse.quote(str(r['id']))}" for r in valid]}
+        if body.get("dry_run"):
+            result["dry_run"] = True
+            self._send_json(200, result)
+            return
+        DATA_DIR.mkdir(exist_ok=True)
+        if by_id:
+            atomic_write_json(target, list(by_id.values()))
+        elif target.exists():
+            target.unlink()
+        self._send_json(200, result)
 
     def log_message(self, format, *args):
         print(f"[{self.address_string()}] {format % args}")
