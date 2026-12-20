@@ -71,6 +71,7 @@ h2 { font-size: 1.15rem; margin: 0 0 12px; }
 .take b { color: var(--pri-ink); }
 .take ul { margin: 6px 0 0; padding-left: 1.2em; }
 .pre { white-space: pre-wrap; }
+.mh { display: block; font-weight: 800; font-size: 1.05em; margin: 4px 0 2px; color: var(--text); }
 pre.cb { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86rem; line-height: 1.45; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; overflow-x: auto; white-space: pre; font-weight: 400; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
 
@@ -198,7 +199,11 @@ function rich(s) {
     if (i % 2) return `<pre class="cb">${esc(part.replace(/^[a-z]*\n/, "").replace(/\n$/, ""))}</pre>`;
     if (i > 0) part = part.replace(/^\n/, "");
     if (i < arr.length - 1) part = part.replace(/\n$/, "");
-    return esc(part).replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    return esc(part)
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")                       // **bold**
+      .replace(/(^|\n)- /g, "$1• ")                                        // - list items
+      .replace(/(^|\n)#{1,4} ([^\n]+)\n?/g, '$1<span class="mh">$2</span>');  // # heading lines
   }).join("");
 }
 function hash(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
@@ -209,6 +214,8 @@ function cURL(name) { return "/c/" + encodeURIComponent(name); }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 1800); }
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function isMCQ(q) { return Array.isArray(q.options); }
+function ownNum(q) { const m = /^\*\*(\d+)\.\*\*/.exec(q.question || ""); return m ? m[1] : null; }   // exam packs number their own questions
+function lettered(q) { return isMCQ(q) && q.options.every((o, k) => new RegExp("^\\(?" + "ABCDEFGH"[k] + "[).]").test(String(o).trim())); }
 function mcqCount(it) { return it.quiz.filter(isMCQ).length; }
 
 function pickToday() {
@@ -311,7 +318,7 @@ function renderArticle(it, isToday) {
     ${(it.key_takeaways || []).length ? `<div class="take"><b>重點整理</b><ul>${it.key_takeaways.map(k => `<li>${rich(k)}</li>`).join("")}</ul></div>` : ""}</div>` : "";
   const quiz = `<div class="card" id="quiz"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 style="margin:0">這篇的題目</h2><span class="pill">${nQ} 題</span>
       <button class="btn ghost" id="share" style="margin-left:auto">🔗 分享</button></div>
-    <div class="qindex" id="qindex">${it.quiz.map((q, i) => `<a href="#q${i+1}" data-link>${i+1}</a>`).join("")}</div>
+    <div class="qindex" id="qindex">${it.quiz.map((q, i) => `<a href="#q${i+1}" data-link>${ownNum(q) || i+1}</a>`).join("")}</div>
     <div id="scorebox"></div><div id="qs"></div>
     <div class="submitbar">${nM ? `<button class="btn pri" id="submit">交卷看結果</button>` : ""}
       ${done && done.answers && done.answers.length ? `<button class="btn" id="last">看上次作答</button>` : ""}
@@ -351,7 +358,7 @@ function setupQuiz(it) {
   const qs = $("#qs"); let picks = it.quiz.map(() => null); let graded = false;
   function draw() {
     qs.innerHTML = it.quiz.map((q, i) => {
-      const head = `<div class="qh"><span class="qn">${i+1}</span><div class="qt">${rich(q.question)}</div></div>`;
+      const head = `<div class="qh">${ownNum(q) ? "" : `<span class="qn">${i+1}</span>`}<div class="qt">${rich(q.question)}</div></div>`;
       if (!isMCQ(q)) {
         return `<div class="q" id="q${i+1}">${head}<details class="ans"><summary><span class="chev">›</span>看答案</summary>
           <div class="exp ok"><b>答案：</b>${rich(q.answer)}${q.explanation ? `\n${rich(q.explanation)}` : ""}</div></details></div>`;
@@ -360,7 +367,7 @@ function setupQuiz(it) {
         let cls = "opt";
         if (graded) { if (k === q.answer_index) cls += " right"; else if (picks[i] === k) cls += " wrong"; }
         else if (picks[i] === k) cls += " sel";
-        return `<button class="${cls}" data-q="${i}" data-k="${k}"><span class="k">${"ABCDEFGH"[k] || k+1}</span><span class="pre">${rich(o)}</span></button>`;
+        return `<button class="${cls}" data-q="${i}" data-k="${k}"><span class="k">${lettered(q) ? "" : ("ABCDEFGH"[k] || k+1)}</span><span class="pre">${rich(o)}</span></button>`;
       }).join("");
       const ok = picks[i] === q.answer_index;
       const exp = graded ? `<div class="exp ${ok ? "ok" : "bad"}"><b>${ok ? "✓ 答對" : picks[i] == null ? "沒作答" : "✗ 答錯"}</b>　正確答案 ${"ABCDEFGH"[q.answer_index]}${q.explanation ? `\n${rich(q.explanation)}` : ""}</div>` : "";
