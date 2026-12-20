@@ -123,3 +123,18 @@ v0.0.2
 ]
 一次生多篇：15 篇。
 每篇多幾題：5 題。
+
+
+## 管理後台（/admin）
+
+只有 SSO 管理員（role = admin，或列在 `ADMIN_USERS` 的帳號）看得到。手機可用。
+
+- **系列**：改名、整個系列改分類、↑↓ 排順序、移出系列、解散系列、把未分系列的文章勾選起來建新系列。
+- **文章**：搜尋、編輯標題／分類／系列／內文／重點、逐題編輯（選擇題圈正確答案、問答題、詳解、排序），或切到 JSON 模式；可以改 id、搬到別的檔案、刪除。
+- **檔案**：每個 `data/*.json` 的篇數與題數，下載、改名、刪除。
+- **匯入**：原本的上傳頁。
+- **備份**：每次修改（含 push API、匯入）前自動備份到 `state/backups/`（保留最近 120 份），可以一鍵還原。
+
+API（都要管理員 session，POST 只收同站 `application/json`）：
+`GET /api/admin/state`、`GET /api/admin/item?id=`、`GET /api/admin/download?pack=`、
+`POST /api/admin/save|delete|collection|pack|restore`。

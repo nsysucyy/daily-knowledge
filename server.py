@@ -4,7 +4,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sqlite3
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -54,12 +56,16 @@ ADMIN_USERS = {
 # Token for scripted pushes (POST /api/push). Empty = push API disabled. Never commit it.
 PUSH_TOKEN = os.environ.get("DK_PUSH_TOKEN", "")
 SPA_PREFIXES = ("/k/", "/c/")
-SPA_PATHS = ("/", "/index.html", "/library", "/upload")
+SPA_PATHS = ("/", "/index.html", "/library", "/upload", "/admin")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}$")
 
 SESSION_COOKIE = "dk_session"
 SESSION_TTL_SEC = 60 * 60 * 24 * 30  # 30 days
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
+BACKUP_DIR = STATE_DIR / "backups"
+BACKUP_KEEP = 120
+PACK_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff][A-Za-z0-9_.\-\u4e00-\u9fff]{0,79}$")
+WRITE_LOCK = threading.Lock()
 
 
 def get_db():
@@ -97,6 +103,9 @@ def init_db():
             );
             """
         )
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
+        if "role" not in cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN role TEXT NOT NULL DEFAULT ''")
 
 
 def is_oauth_configured():
@@ -104,10 +113,13 @@ def is_oauth_configured():
 
 
 def can_user_upload(user):
+    """Admins: SSO role 'admin', or an account listed in ADMIN_USERS."""
     if not user:
         return False
-    if not ADMIN_USERS:
+    if (user.get("role") or "").lower() == "admin":
         return True
+    if not ADMIN_USERS:
+        return False
     candidates = {
         (user.get("email") or "").lower(),
         (user.get("username") or "").lower(),
@@ -229,6 +241,243 @@ def http_json_request(url: str, data: dict = None, headers: dict = None):
         return json.loads(resp.read().decode("utf-8"))
 
 
+# ---------------- admin helpers ----------------
+class AdminError(Exception):
+    pass
+
+
+def pack_path(pack):
+    pack = str(pack or "")
+    if pack.endswith(".json"):
+        pack = pack[:-5]
+    if not PACK_RE.match(pack):
+        return None
+    return DATA_DIR / f"{pack}.json"
+
+
+def read_pack(pack):
+    p = pack_path(pack)
+    if not p:
+        raise AdminError("檔名只能用中英文、數字、底線、連字號")
+    if not p.exists():
+        return p, []
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        raise AdminError(f"{p.name} 讀取失敗：{e}")
+    return p, [r for r in (raw if isinstance(raw, list) else [raw]) if isinstance(r, dict)]
+
+
+def backup_file(p):
+    if not p.exists():
+        return
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    shutil.copy2(p, BACKUP_DIR / f"{p.stem}__{stamp}.json")
+    olds = sorted(BACKUP_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime)
+    for old in olds[:-BACKUP_KEEP]:
+        old.unlink(missing_ok=True)
+
+
+def write_pack(p, records):
+    backup_file(p)
+    for r in records:
+        r.pop("_source", None)
+    if records:
+        atomic_write_json(p, records)
+    elif p.exists():
+        p.unlink()
+
+
+def all_packs():
+    DATA_DIR.mkdir(exist_ok=True)
+    return sorted(DATA_DIR.glob("*.json"))
+
+
+def find_item(iid):
+    iid = str(iid)
+    for p in all_packs():
+        try:
+            _, recs = read_pack(p.stem)
+        except AdminError:
+            continue
+        for r in recs:
+            if str(r.get("id")) == iid:
+                return p.stem, r
+    return None
+
+
+def admin_state():
+    packs = []
+    for p in all_packs():
+        try:
+            _, recs = read_pack(p.stem)
+            bad = None
+        except AdminError as e:
+            recs, bad = [], str(e)
+        st = p.stat()
+        packs.append({
+            "name": p.stem, "size": st.st_size, "mtime": int(st.st_mtime), "error": bad,
+            "items": [{"id": str(r.get("id")), "title": r.get("title", ""), "category": r.get("category", ""),
+                       "collection": r.get("collection") or "", "order": r.get("order"),
+                       "q": len(r.get("quiz") or []), "paras": len(r.get("content") or [])} for r in recs],
+        })
+    backups = []
+    if BACKUP_DIR.exists():
+        for b in sorted(BACKUP_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True)[:60]:
+            backups.append({"file": b.name, "pack": b.stem.split("__")[0], "mtime": int(b.stat().st_mtime), "size": b.stat().st_size})
+    return {"packs": packs, "backups": backups}
+
+
+def index_by_pack():
+    """{pack: (path, records)} for every readable pack."""
+    out = {}
+    for p in all_packs():
+        try:
+            out[p.stem] = read_pack(p.stem)
+        except AdminError:
+            pass
+    return out
+
+
+def admin_action(path, body):
+    if path == "/api/admin/save":
+        # upsert one card; orig_id lets the id change; pack may differ from the current one (= move)
+        item = body.get("item")
+        pack = str(body.get("pack") or "")
+        orig = str(body.get("orig_id") or "")
+        if not isinstance(item, dict):
+            raise AdminError("item 必須是物件")
+        item = dict(item)
+        item.pop("_source", None)
+        for k in ("collection", "summary"):
+            if k in item and (item[k] is None or item[k] == ""):
+                item.pop(k)
+        if "order" in item and item["order"] in (None, ""):
+            item.pop("order")
+        if "order" in item:
+            try:
+                item["order"] = int(item["order"])
+            except Exception:
+                raise AdminError("排序必須是整數")
+        ok, verr = validate_item(item, pack or "item")
+        if not ok:
+            raise AdminError(verr)
+        if not item.get("summary"):
+            item.pop("summary", None)
+        new_id = str(item["id"])
+        packs = index_by_pack()
+        clash = [k for k, (_, recs) in packs.items() for r in recs if str(r.get("id")) == new_id]
+        if clash and new_id != orig:
+            raise AdminError(f"id「{new_id}」已經被 {clash[0]} 用了")
+        target, trecs = read_pack(pack)
+        # remove the old copy wherever it lives
+        for k, (p, recs) in packs.items():
+            keep = [r for r in recs if str(r.get("id")) not in (orig, new_id)]
+            if len(keep) != len(recs) and p != target:
+                write_pack(p, keep)
+        pos = next((i for i, r in enumerate(trecs) if str(r.get("id")) in (orig, new_id)), None)
+        trecs = [r for r in trecs if str(r.get("id")) not in (orig, new_id)]
+        if pos is None:
+            trecs.append(item)
+        else:
+            trecs.insert(pos, item)
+        write_pack(target, trecs)
+        return {"ok": True, "id": new_id, "pack": target.stem}
+
+    if path == "/api/admin/delete":
+        ids = {str(x) for x in (body.get("ids") or [])}
+        if not ids:
+            raise AdminError("沒有指定要刪除的文章")
+        n = 0
+        for k, (p, recs) in index_by_pack().items():
+            keep = [r for r in recs if str(r.get("id")) not in ids]
+            if len(keep) != len(recs):
+                n += len(recs) - len(keep)
+                write_pack(p, keep)
+        return {"ok": True, "deleted": n}
+
+    if path == "/api/admin/collection":
+        # {name, new_name?, category?, order:[ids], remove:[ids]}
+        name = str(body.get("name") or "")
+        new_name = body.get("new_name")
+        new_name = name if new_name is None else str(new_name).strip()
+        category = body.get("category")
+        order = [str(x) for x in (body.get("order") or [])]
+        remove = {str(x) for x in (body.get("remove") or [])}
+        if len(new_name) > 80:
+            raise AdminError("系列名稱太長")
+        if category is not None and (not isinstance(category, str) or not category.strip()):
+            raise AdminError("分類不能空白")
+        rank = {iid: i + 1 for i, iid in enumerate(order)}
+        changed = 0
+        for k, (p, recs) in index_by_pack().items():
+            dirty = False
+            for r in recs:
+                iid = str(r.get("id"))
+                member = (name and r.get("collection") == name) or iid in rank
+                if not member:
+                    continue
+                if iid in remove:
+                    r.pop("collection", None); r.pop("order", None)
+                else:
+                    if new_name:
+                        r["collection"] = new_name
+                    else:
+                        r.pop("collection", None)
+                    if iid in rank:
+                        r["order"] = rank[iid]
+                    if category:
+                        r["category"] = category.strip()
+                dirty = True
+                changed += 1
+            if dirty:
+                write_pack(p, recs)
+        return {"ok": True, "changed": changed, "name": new_name}
+
+    if path == "/api/admin/pack":
+        action = body.get("action")
+        p, recs = read_pack(body.get("pack"))
+        if not p.exists():
+            raise AdminError("找不到檔案")
+        if action == "delete":
+            write_pack(p, [])
+            return {"ok": True}
+        if action == "rename":
+            q = pack_path(body.get("new"))
+            if not q:
+                raise AdminError("新檔名只能用中英文、數字、底線、連字號")
+            if q.exists():
+                raise AdminError("新檔名已存在")
+            backup_file(p)
+            os.replace(p, q)
+            return {"ok": True, "pack": q.stem}
+        raise AdminError("未知的動作")
+
+    if path == "/api/admin/restore":
+        name = Path(str(body.get("file") or "")).name
+        b = BACKUP_DIR / name
+        if not name.endswith(".json") or "__" not in name or not b.exists():
+            raise AdminError("找不到備份")
+        p = pack_path(name.split("__")[0])
+        if not p:
+            raise AdminError("備份檔名不正確")
+        try:
+            raw = json.loads(b.read_text(encoding="utf-8"))
+        except Exception as e:
+            raise AdminError(f"備份讀取失敗：{e}")
+        recs = raw if isinstance(raw, list) else [raw]
+        # ids in the backup must not already live in a different pack
+        ids = {str(r.get("id")) for r in recs if isinstance(r, dict)}
+        for k, (q, others) in index_by_pack().items():
+            if q != p and ids & {str(r.get("id")) for r in others}:
+                raise AdminError(f"備份裡有文章目前在 {k}，請先處理重複")
+        write_pack(p, recs)
+        return {"ok": True, "pack": p.stem, "items": len(recs)}
+
+    raise AdminError("未知的管理動作")
+
+
 class KnowledgeHandler(BaseHTTPRequestHandler):
     def _base_url(self) -> str:
         if PUBLIC_BASE_URL:
@@ -297,7 +546,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         now = int(time.time())
         with get_db() as conn:
             row = conn.execute(
-                "SELECT sid, user_id, username, email, expires_at FROM sessions WHERE sid = ?",
+                "SELECT sid, user_id, username, email, expires_at, role FROM sessions WHERE sid = ?",
                 (sid,),
             ).fetchone()
             if not row:
@@ -309,6 +558,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                 "user_id": row["user_id"],
                 "username": row["username"],
                 "email": row["email"],
+                "role": row["role"] or "",
             }
 
     def _cookie_header(self, value: str, max_age: int):
@@ -373,6 +623,8 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                     "updatedAt": r["updated_at"],
                 }
             self._send_json(200, {"authenticated": True, "progress": progress})
+        elif path.startswith("/api/admin/"):
+            self._handle_admin_get(path, parsed.query)
         elif path == "/auth/login":
             self._handle_oauth_login(parsed.query)
         elif path == "/auth/callback":
@@ -396,6 +648,8 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             self._handle_upload()
         elif path == "/api/push":
             self._handle_push()
+        elif path.startswith("/api/admin/"):
+            self._handle_admin_post(path)
         else:
             self._send_json(404, {"error": "Not Found"})
 
@@ -518,16 +772,17 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             or user_id
         )
         email = str(userinfo.get("email") or "")
+        role = str(userinfo.get("role") or "")
 
         sid = secrets.token_urlsafe(32)
         expires_at = now + SESSION_TTL_SEC
         with get_db() as conn:
             conn.execute(
                 """
-                INSERT INTO sessions (sid, user_id, username, email, expires_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO sessions (sid, user_id, username, email, expires_at, role)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (sid, user_id, username, email, expires_at),
+                (sid, user_id, username, email, expires_at, role),
             )
 
         back = "/"
@@ -637,6 +892,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
                 continue
 
             target_path = unique_data_path(raw_name, overwrite)
+            backup_file(target_path)
             atomic_write_json(target_path, valid_records)
             q_count = sum(len(r["quiz"]) for r in valid_records)
             total_items += len(valid_records)
@@ -721,10 +977,71 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             self._send_json(200, result)
             return
         DATA_DIR.mkdir(exist_ok=True)
+        backup_file(target)
         if by_id:
             atomic_write_json(target, list(by_id.values()))
         elif target.exists():
             target.unlink()
+        self._send_json(200, result)
+
+
+    # ---------------- admin: manage packs, series and cards ----------------
+    def _require_admin(self, post=False):
+        user = self._get_current_user()
+        if not can_user_upload(user):
+            self._send_json(403, {"error": "需要管理員權限（請用 SSO 管理員帳號登入）"})
+            return None
+        if post:
+            # same-origin JSON only (a cross-site form cannot set this content type without a preflight)
+            if "application/json" not in (self.headers.get("Content-Type") or ""):
+                self._send_json(415, {"error": "需要 application/json"})
+                return None
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlparse(origin).netloc != (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""):
+                self._send_json(403, {"error": "來源不符"})
+                return None
+        return user
+
+    def _handle_admin_get(self, path, query):
+        if not self._require_admin():
+            return
+        qs = urllib.parse.parse_qs(query)
+        if path == "/api/admin/state":
+            self._send_json(200, admin_state())
+        elif path == "/api/admin/item":
+            iid = (qs.get("id") or [""])[0]
+            found = find_item(iid)
+            if not found:
+                self._send_json(404, {"error": "找不到這篇"})
+                return
+            pack, rec = found
+            self._send_json(200, {"pack": pack, "item": rec})
+        elif path == "/api/admin/download":
+            pack = (qs.get("pack") or [""])[0]
+            p = pack_path(pack)
+            if not p or not p.exists():
+                self._send_json(404, {"error": "找不到檔案"})
+                return
+            self._send_bytes(200, "application/json; charset=utf-8", p.read_bytes(),
+                             [("Content-Disposition", f"attachment; filename*=UTF-8''{urllib.parse.quote(p.name)}")])
+        else:
+            self._send_json(404, {"error": "Not Found"})
+
+    def _handle_admin_post(self, path):
+        user = self._require_admin(post=True)
+        if not user:
+            return
+        body, err = self._read_json_body()
+        if err or not isinstance(body, dict):
+            self._send_json(400, {"error": err or "body 必須是 JSON 物件"})
+            return
+        try:
+            with WRITE_LOCK:
+                result = admin_action(path, body)
+        except AdminError as e:
+            self._send_json(400, {"error": str(e)})
+            return
+        print(f"[admin] {user.get('username')} {path} {json.dumps(result, ensure_ascii=False)[:200]}")
         self._send_json(200, result)
 
     def log_message(self, format, *args):

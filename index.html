@@ -166,6 +166,54 @@ input.txt { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line
 .empty { text-align: center; padding: 40px 10px; color: var(--muted); }
 .skel { height: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--line), var(--card2), var(--line)); background-size: 200% 100%; animation: sk 1.2s infinite; margin: 10px 0; }
 @keyframes sk { to { background-position: -200% 0; } }
+
+/* admin */
+.adm-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.adm-top h1 { margin: 0; font-size: 1.35rem; }
+.adm-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 12px; scrollbar-width: none; position: sticky; top: 52px; z-index: 5; background: var(--bg); }
+.adm-tabs::-webkit-scrollbar { display: none; }
+.adm-tabs button { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: .88rem; color: var(--muted); transition: all .2s; }
+.adm-tabs button.on { background: var(--pri); border-color: var(--pri); color: #fff; box-shadow: 0 4px 14px color-mix(in srgb, var(--pri) 35%, transparent); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.stat b { display: block; font-size: 1.25rem; line-height: 1.2; }
+.stat span { font-size: .75rem; color: var(--muted); }
+.row { display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.row.moved { animation: pulse .5s; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pri) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.row .bd { flex: 1; min-width: 0; }
+.row .tt { font-weight: 700; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.row .sb { font-size: .78rem; color: var(--muted); }
+.ibtn { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); display: grid; place-items: center; font-size: .95rem; transition: transform .12s, background .2s; }
+.ibtn:active { transform: scale(.9); }
+.ibtn.danger { color: var(--bad); }
+.ibtn:disabled { opacity: .3; }
+.num { flex: none; width: 26px; text-align: center; font-weight: 800; color: var(--muted); font-size: .85rem; }
+.field { display: block; margin-bottom: 12px; }
+.field > span { display: block; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.field input, .field textarea, .field select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; font-size: .95rem; outline: none; transition: border-color .2s, box-shadow .2s; }
+.field textarea { min-height: 90px; resize: vertical; line-height: 1.6; }
+.field textarea.big { min-height: 240px; }
+.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--pri); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pri) 16%, transparent); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.qed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: var(--card2); animation: enter .3s both; }
+.qed .qhd { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.qed .qhd b { margin-right: auto; }
+.optrow { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.optrow input[type=text] { flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: .9rem; min-width: 0; }
+.optrow input[type=radio] { width: 20px; height: 20px; accent-color: var(--ok); flex: none; }
+.optrow.right input[type=text] { border-color: var(--ok); background: var(--ok-soft); }
+.savebar { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); z-index: 6; flex-wrap: wrap; }
+.btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.collrow { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; color: #fff; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(30,30,60,.15); transition: transform .15s; }
+.collrow:active { transform: scale(.985); }
+.collrow .bd { flex: 1; min-width: 0; }
+.collrow .tt { font-weight: 800; }
+.collrow .sb { font-size: .8rem; opacity: .9; }
+.collrow.none { background: var(--card); color: var(--text); border: 1px dashed var(--line); box-shadow: none; }
+.hint { font-size: .82rem; color: var(--muted); background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.err { color: var(--bad); font-size: .88rem; white-space: pre-wrap; }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { h1 { font-size: 1.38rem; } .card { padding: 16px; } nav.tabs a { padding: 6px 10px; } .brand span.t { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -177,7 +225,7 @@ input.txt { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line
     <nav class="tabs">
       <a href="/" data-link data-tab="home">今日</a>
       <a href="/library" data-link data-tab="library">題庫</a>
-      <a href="/upload" data-link data-tab="upload" id="tab-upload" class="hidden">上傳</a>
+      <a href="/admin" data-link data-tab="admin" id="tab-upload" class="hidden">管理</a>
     </nav>
     <div class="who" id="who"></div>
   </div>
@@ -278,7 +326,8 @@ function route() {
   if (p.startsWith("/k/")) { setTab(""); return viewArticle(p.slice(3)); }
   if (p.startsWith("/c/")) { setTab("library"); return viewCollection(p.slice(3)); }
   if (p === "/library") { setTab("library"); return viewLibrary(); }
-  if (p === "/upload") { setTab("upload"); return viewUpload(); }
+  if (p === "/upload") { history.replaceState({}, "", "/admin?tab=import"); setTab("admin"); return viewAdmin(); }
+  if (p === "/admin") { setTab("admin"); return viewAdmin(); }
   setTab("home"); return viewHome();
 }
 
@@ -452,15 +501,294 @@ function viewCollection(name) {
   window.scrollTo(0, 0);
 }
 
-/* ---------- upload (admins) ---------- */
-function viewUpload() {
-  if (!auth.can_upload) return mount(`<div class="card empty"><p>需要登入並有上傳權限。</p></div>`, "上傳");
-  mount(`<div class="card"><h2>上傳題庫</h2><p class="muted small">貼上 JSON 陣列（每篇一個物件）。可以只有題目沒有內文（例如模擬考）；問答題用 <code>answer</code> 代替 <code>options</code>。</p>
+/* ---------- admin ---------- */
+let adm = null;   // {packs, backups}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let d = {}; try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(d.error || (d.errors || []).join("\n") || ("HTTP " + r.status));
+  return d;
+}
+async function admReload() { adm = await api("/api/admin/state"); adm._t = Date.now(); await loadData(); }
+function admItems() { return adm.packs.flatMap(p => p.items.map(x => ({ ...x, pack: p.name }))); }
+function fmtTime(t) { const d = new Date(t * 1000); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+function autoGrow(root) {
+  const fit = t => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 640) + "px"; };
+  root.querySelectorAll("textarea").forEach(fit);
+  if (!root._ag) { root._ag = 1; root.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") fit(e.target); }); }
+}
+function splitParas(text) {
+  // blank lines separate paragraphs, except inside ``` blocks
+  const out = []; let cur = [], fence = false;
+  for (const line of String(text).replace(/\r/g, "").split("\n")) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (!fence && !line.trim()) { if (cur.length) { out.push(cur.join("\n")); cur = []; } continue; }
+    cur.push(line);
+  }
+  if (cur.length) out.push(cur.join("\n"));
+  return out;
+}
+
+async function viewAdmin() {
+  if (!auth.can_upload) {
+    return mount(`<div class="card empty"><div style="font-size:2rem">🔐</div><p>管理後台只給管理員。</p>
+      ${auth.authenticated ? `<p class="small muted">目前登入：${esc(auth.user?.username)}（不是管理員）。如果剛被設成管理員，請登出再登入。</p>` : `<button class="btn pri" onclick="location.href='/auth/login?next=/admin'">用 SSO 登入</button>`}</div>`, "管理");
+  }
+  const sp = new URLSearchParams(location.search);
+  const tab = sp.get("tab") || "series";
+  if (adm && Date.now() - adm._t > 15000) adm = null;
+  if (!adm) { mount(`<div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div></div>`, "管理"); try { await admReload(); } catch (e) { return mount(`<div class="card err">${esc(e.message)}</div>`, "管理"); } }
+  const all = admItems(), colls = new Set(all.filter(x => x.collection).map(x => x.collection));
+  const tabs = [["series","📚 系列"],["items","📝 文章"],["files","🗂 檔案"],["import","⬆️ 匯入"],["backups","🕘 備份"]];
+  const head = `<div class="adm-top"><h1>管理後台</h1><span class="pill">管理員</span></div>
+    <div class="adm-tabs" id="atabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  let body = "";
+  if (tab === "series") body = admSeriesHTML(all, sp.get("c"));
+  else if (tab === "items") body = sp.has("id") ? `<div id="edit"></div>` : admItemsHTML(all, sp.get("q") || "");
+  else if (tab === "files") body = admFilesHTML();
+  else if (tab === "import") body = admImportHTML();
+  else if (tab === "backups") body = admBackupsHTML();
+  mount(head + body, "管理");
+  $("#atabs").onclick = e => { const b = e.target.closest("button"); if (b) go("/admin?tab=" + b.dataset.t); };
+  if (tab === "series") admSeriesBind(all, sp.get("c"));
+  if (tab === "items") sp.has("id") ? admEditor(sp.get("id"), sp.get("new_c") || "") : admItemsBind(all);
+  if (tab === "files") admFilesBind();
+  if (tab === "import") admImportBind();
+  if (tab === "backups") admBackupsBind();
+}
+
+/* series list + series editor */
+function admSeriesHTML(all, c) {
+  if (c !== null) {
+    const isNone = c === "";
+    const list = all.filter(x => (x.collection || "") === c).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.id.localeCompare(b.id, "zh-Hant", { numeric: true }));
+    const cats = [...new Set(list.map(x => x.category))];
+    const others = all.filter(x => (x.collection || "") !== c);
+    return `<a class="small" href="/admin?tab=series" data-link>‹ 所有系列</a>
+      <div class="card" style="margin-top:8px">${isNone ? `<h2>未分系列（${list.length} 篇）</h2><p class="muted small">這些文章不屬於任何系列。可以在下面選幾篇，建立新系列。</p>` : `
+        <label class="field"><span>系列名稱</span><input id="cname" value="${esc(c)}" maxlength="80"></label>
+        <label class="field"><span>整個系列改分類（留空不改）</span><input id="ccat" list="catlist" placeholder="${esc(cats.join("、"))}"></label>
+        <datalist id="catlist">${[...new Set(all.map(x => x.category))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+        <div class="muted small">${list.length} 篇 · ${list.reduce((s, x) => s + x.q, 0)} 題 · 公開頁：<a href="${cURL(c)}" data-link>${esc(c)}</a></div>`}</div>
+      ${isNone ? `<div class="hint">勾選文章後按「建立系列」。</div>` : `<div class="hint">用 ↑↓ 調整順序，按「儲存」才會生效。⊖ 是移出系列（文章不會刪掉）。</div>`}
+      <div id="srows"></div>
+      ${isNone ? "" : `<div class="card"><label class="field" style="margin:0"><span>加入文章到這個系列</span><select id="addsel"><option value="">選一篇…</option>${others.map(x => `<option value="${esc(x.id)}">${esc(x.title)}${x.collection ? "（" + esc(x.collection) + "）" : ""}</option>`).join("")}</select></label></div>`}
+      <div class="savebar">${isNone ? `<input class="txt" id="newc" placeholder="新系列名稱" style="flex:1;min-width:140px"><button class="btn pri" id="mk">建立系列</button>` :
+        `<button class="btn pri" id="save">💾 儲存</button><a class="btn" href="/admin?tab=items&id=&new_c=${encodeURIComponent(c)}" data-link>＋ 新文章</a><button class="btn danger" id="dissolve" style="margin-left:auto">解散系列</button>`}</div>`;
+  }
+  const groups = [...new Set(all.filter(x => x.collection).map(x => x.collection))].map(name => {
+    const l = all.filter(x => x.collection === name);
+    return { name, n: l.length, q: l.reduce((s, x) => s + x.q, 0), cats: [...new Set(l.map(x => x.category))] };
+  });
+  const none = all.filter(x => !x.collection).length;
+  return `<div class="stats"><div class="stat"><b>${groups.length}</b><span>系列</span></div><div class="stat"><b>${all.length}</b><span>文章</span></div>
+      <div class="stat"><b>${all.reduce((s, x) => s + x.q, 0)}</b><span>題目</span></div><div class="stat"><b>${adm.packs.length}</b><span>檔案</span></div></div>
+    <div class="stagger">${groups.map((g, k) => `<a class="collrow" href="/admin?tab=series&c=${encodeURIComponent(g.name)}" data-link style="background:${gradFor(g.name)};--i:${k}">
+      <div class="bd"><div class="tt">${esc(g.name)}</div><div class="sb">${g.n} 篇 · ${g.q} 題 · ${esc(g.cats.join("、"))}</div></div><span>›</span></a>`).join("")}
+    ${none ? `<a class="collrow none" href="/admin?tab=series&c=" data-link style="--i:${groups.length}"><div class="bd"><div class="tt">未分系列</div><div class="sb">${none} 篇</div></div><span>›</span></a>` : ""}</div>`;
+}
+function admSeriesBind(all, c) {
+  if (c === null) return;
+  const isNone = c === "";
+  let list = all.filter(x => (x.collection || "") === c).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.id.localeCompare(b.id, "zh-Hant", { numeric: true }));
+  const removed = new Set(), picked = new Set();
+  function draw(moved) {
+    $("#srows").innerHTML = list.length ? list.map((x, i) => `<div class="row ${x.id === moved ? "moved" : ""}" style="${removed.has(x.id) ? "opacity:.4" : ""}">
+      ${isNone ? `<input type="checkbox" data-pick="${esc(x.id)}" ${picked.has(x.id) ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--pri)">` : `<span class="num">${i + 1}</span>`}
+      <a class="bd" href="/admin?tab=items&id=${encodeURIComponent(x.id)}" data-link style="color:var(--text)"><div class="tt">${esc(x.title)}</div><div class="sb">${esc(x.category)} · ${x.q ? x.q + " 題" : "筆記"} · 點一下編輯</div></a>
+      ${isNone ? "" : `<button class="ibtn" data-up="${i}" ${i ? "" : "disabled"} aria-label="上移">↑</button><button class="ibtn" data-dn="${i}" ${i < list.length - 1 ? "" : "disabled"} aria-label="下移">↓</button>`}
+      ${isNone ? "" : `<button class="ibtn danger" data-rm="${esc(x.id)}" aria-label="移出系列">${removed.has(x.id) ? "↺" : "⊖"}</button>`}</div>`).join("") : `<div class="empty">這個系列沒有文章</div>`;
+  }
+  $("#srows").onclick = e => {
+    const b = e.target.closest("button,input"); if (!b) return;
+    if (b.dataset.pick !== undefined) { b.checked ? picked.add(b.dataset.pick) : picked.delete(b.dataset.pick); return; }
+    if (b.dataset.up) { const i = +b.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(list[i - 1].id); }
+    if (b.dataset.dn) { const i = +b.dataset.dn; [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(list[i + 1].id); }
+    if (b.dataset.rm) { const id = b.dataset.rm; removed.has(id) ? removed.delete(id) : removed.add(id); draw(); }
+  };
+  draw();
+  if (isNone) {
+    $("#mk").onclick = async () => {
+      const name = $("#newc").value.trim();
+      if (!name) return toast("先輸入系列名稱");
+      if (!picked.size) return toast("先勾選文章");
+      try { await api("/api/admin/collection", { name: "", new_name: name, order: list.filter(x => picked.has(x.id)).map(x => x.id) }); await admReload(); toast("系列已建立"); go("/admin?tab=series&c=" + encodeURIComponent(name), true); }
+      catch (e) { alert(e.message); }
+    };
+    return;
+  }
+  $("#addsel").onchange = e => {
+    const x = all.find(y => y.id === e.target.value); if (!x) return;
+    if (!list.some(y => y.id === x.id)) list.push(x);
+    e.target.value = ""; draw(x.id); toast("已加入，記得按儲存");
+  };
+  $("#save").onclick = async () => {
+    const nn = $("#cname").value.trim(), cat = $("#ccat").value.trim();
+    if (!nn) return toast("系列名稱不能空白（要解散請按「解散系列」）");
+    try {
+      const d = await api("/api/admin/collection", { name: c, new_name: nn, category: cat || null, order: list.filter(x => !removed.has(x.id)).map(x => x.id), remove: [...removed] });
+      await admReload(); toast(`已儲存（${d.changed} 篇）`); go("/admin?tab=series&c=" + encodeURIComponent(nn), true);
+    } catch (e) { alert(e.message); }
+  };
+  $("#dissolve").onclick = async () => {
+    if (!confirm(`解散「${c}」？\n文章都會保留，只是不再屬於這個系列。`)) return;
+    try { await api("/api/admin/collection", { name: c, new_name: "" }); await admReload(); toast("已解散"); go("/admin?tab=series", true); } catch (e) { alert(e.message); }
+  };
+}
+
+/* items list */
+function admItemsHTML(all, q) {
+  return `<div style="display:flex;gap:8px;margin-bottom:10px"><input class="search" id="aq" placeholder="🔎 搜尋標題、id、系列" value="${esc(q)}"><a class="btn pri" href="/admin?tab=items&id=" data-link style="align-self:center;white-space:nowrap">＋ 新增</a></div>
+    <div class="sec" id="acnt"></div><div id="alist"></div>`;
+}
+function admItemsBind(all) {
+  function draw() {
+    const kw = $("#aq").value.trim().toLowerCase();
+    const l = all.filter(x => !kw || [x.title, x.id, x.collection, x.category, x.pack].join(" ").toLowerCase().includes(kw));
+    $("#acnt").textContent = `${l.length} 篇`;
+    $("#alist").innerHTML = l.map(x => `<a class="row" href="/admin?tab=items&id=${encodeURIComponent(x.id)}" data-link style="color:var(--text)"><span class="ic" style="font-size:1.1rem">${iconFor(x.category)}</span>
+      <div class="bd"><div class="tt">${esc(x.title)}</div><div class="sb">${esc(x.category)}${x.collection ? " · " + esc(x.collection) : ""} · ${x.q ? x.q + " 題" : "筆記"} · ${esc(x.pack)}</div></div><span class="muted">›</span></a>`).join("") || `<div class="empty">沒有符合的文章</div>`;
+  }
+  $("#aq").oninput = () => { history.replaceState({}, "", "/admin?tab=items" + ($("#aq").value ? "&q=" + encodeURIComponent($("#aq").value) : "")); draw(); };
+  draw();
+}
+
+/* card editor */
+async function admEditor(id, newColl) {
+  const box = $("#edit");
+  let pack = "", it;
+  if (id) {
+    try { const d = await api("/api/admin/item?id=" + encodeURIComponent(id)); pack = d.pack; it = d.item; }
+    catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
+  } else {
+    const sib = admItems().find(x => x.collection && x.collection === newColl);
+    pack = sib ? sib.pack : (adm.packs[0]?.name || "manual");
+    it = { id: "", title: "", category: sib ? sib.category : "", collection: newColl, content: [], quiz: [] };
+  }
+  let quiz = JSON.parse(JSON.stringify(it.quiz || []));
+  let jsonMode = false;
+  const all = admItems();
+  const cats = [...new Set(all.map(x => x.category))], colls = [...new Set(all.filter(x => x.collection).map(x => x.collection))];
+  box.innerHTML = `<a class="small" href="javascript:history.back()">‹ 返回</a>
+    <div class="card" style="margin-top:8px"><h2>${id ? "編輯文章" : "新增文章"}</h2>
+      <label class="field"><span>標題</span><input id="f-title" value="${esc(it.title)}"></label>
+      <div class="grid2"><label class="field"><span>分類</span><input id="f-cat" list="dl-cat" value="${esc(it.category)}"></label>
+        <label class="field"><span>系列（留空＝不屬於系列）</span><input id="f-coll" list="dl-coll" value="${esc(it.collection || "")}"></label></div>
+      <div class="grid2"><label class="field"><span>id（網址用，英數字）</span><input id="f-id" value="${esc(it.id)}" placeholder="例：ds-ch10-heap" autocapitalize="off" spellcheck="false"></label>
+        <label class="field"><span>系列內順序（數字，可留空）</span><input id="f-order" inputmode="numeric" value="${esc(it.order ?? "")}"></label></div>
+      <div class="grid2"><label class="field"><span>存在哪個檔案</span><input id="f-pack" list="dl-pack" value="${esc(pack)}" autocapitalize="off"></label>
+        <label class="field"><span>閱讀分鐘（可留空）</span><input id="f-rt" inputmode="numeric" value="${esc(it.read_time_min ?? "")}"></label></div>
+      <label class="field"><span>摘要</span><textarea id="f-sum" style="min-height:60px">${esc(it.summary || "")}</textarea></label>
+      <datalist id="dl-cat">${cats.map(x => `<option value="${esc(x)}">`).join("")}</datalist><datalist id="dl-coll">${colls.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+      <datalist id="dl-pack">${adm.packs.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist></div>
+    <div class="card"><h2>內文</h2><p class="muted small" style="margin-top:-6px">段落之間空一行。支援 <code>**粗體**</code>、<code># 小標題</code>、<code>- 條列</code>、<code>\`程式碼\`</code> 和 <code>\`\`\`</code> 區塊。</p>
+      <label class="field"><textarea class="big" id="f-content">${esc((it.content || []).join("\n\n"))}</textarea></label>
+      <label class="field"><span>重點整理（一行一點，可留空）</span><textarea id="f-take">${esc((it.key_takeaways || []).join("\n"))}</textarea></label></div>
+    <div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 style="margin:0">題目</h2><span class="pill" id="qcount"></span>
+      <button class="btn ghost" id="jm" style="margin-left:auto">{ } JSON</button></div><div id="qeds"></div>
+      <button class="btn" id="addq">＋ 新增題目</button></div>
+    <div class="err" id="ferr"></div>
+    <div class="savebar"><button class="btn pri" id="fsave">💾 儲存</button>${id ? `<a class="btn" href="${kURL(id)}" data-link>👁 看公開頁</a><button class="btn danger" id="fdel" style="margin-left:auto">🗑 刪除</button>` : ""}</div>`;
+  const extras = {}; for (const k of Object.keys(it)) if (!["id","title","category","collection","order","summary","content","key_takeaways","quiz","read_time_min","_source"].includes(k)) extras[k] = it[k];
+  function drawQ() {
+    $("#qcount").textContent = `${quiz.length} 題`;
+    if (jsonMode) { $("#qeds").innerHTML = `<label class="field"><textarea class="json" id="qjson">${esc(JSON.stringify(quiz, null, 2))}</textarea></label>`; $("#addq").classList.add("hidden"); return; }
+    $("#addq").classList.remove("hidden");
+    $("#qeds").innerHTML = quiz.map((q, i) => {
+      const mcq = Array.isArray(q.options);
+      return `<div class="qed" data-i="${i}"><div class="qhd"><b>第 ${i + 1} 題</b>
+        <button class="ibtn" data-act="type" title="切換題型">${mcq ? "🔘" : "✍️"}</button>
+        <button class="ibtn" data-act="up" ${i ? "" : "disabled"}>↑</button><button class="ibtn" data-act="dn" ${i < quiz.length - 1 ? "" : "disabled"}>↓</button>
+        <button class="ibtn danger" data-act="del">✕</button></div>
+        <label class="field"><span>${mcq ? "選擇題" : "問答題"}題目</span><textarea data-k="question" style="min-height:64px">${esc(q.question || "")}</textarea></label>
+        ${mcq ? `<div class="field"><span>選項（圈選正確答案）</span>${q.options.map((o, k) => `<div class="optrow ${k === q.answer_index ? "right" : ""}">
+            <input type="radio" name="ans${i}" data-ans="${k}" ${k === q.answer_index ? "checked" : ""}><input type="text" data-opt="${k}" value="${esc(o)}"><button class="ibtn danger" data-act="delopt" data-k="${k}" ${q.options.length > 2 ? "" : "disabled"}>−</button></div>`).join("")}
+            <button class="btn ghost small" data-act="addopt">＋ 選項</button></div>`
+          : `<label class="field"><span>答案</span><textarea data-k="answer" style="min-height:64px">${esc(q.answer || "")}</textarea></label>`}
+        <label class="field" style="margin:0"><span>詳解（可留空）</span><textarea data-k="explanation" style="min-height:56px">${esc(q.explanation || "")}</textarea></label></div>`;
+    }).join("") || `<div class="muted small" style="margin-bottom:10px">沒有題目（會顯示成「📄 筆記」）。</div>`;
+    autoGrow(box);
+  }
+  function readJSON() {
+    if (!jsonMode) return true;
+    try { const v = JSON.parse($("#qjson").value || "[]"); if (!Array.isArray(v)) throw new Error("要是陣列"); quiz = v; return true; }
+    catch (e) { $("#ferr").textContent = "題目 JSON 有誤：" + e.message; return false; }
+  }
+  $("#qeds").addEventListener("input", e => {
+    const card = e.target.closest(".qed"); if (!card) return; const q = quiz[+card.dataset.i];
+    if (e.target.dataset.k) q[e.target.dataset.k] = e.target.value;
+    if (e.target.dataset.opt !== undefined) q.options[+e.target.dataset.opt] = e.target.value;
+    if (e.target.dataset.ans !== undefined) { q.answer_index = +e.target.dataset.ans; card.querySelectorAll(".optrow").forEach((r, k) => r.classList.toggle("right", k === q.answer_index)); }
+  });
+  $("#qeds").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const card = b.closest(".qed"), i = +card.dataset.i, q = quiz[i];
+    const act = b.dataset.act;
+    if (act === "del" && confirm(`刪除第 ${i + 1} 題？`)) quiz.splice(i, 1);
+    if (act === "up") [quiz[i - 1], quiz[i]] = [quiz[i], quiz[i - 1]];
+    if (act === "dn") [quiz[i + 1], quiz[i]] = [quiz[i], quiz[i + 1]];
+    if (act === "addopt") q.options.push("");
+    if (act === "delopt") { const k = +b.dataset.k; q.options.splice(k, 1); if (q.answer_index >= q.options.length || q.answer_index === k) q.answer_index = 0; else if (q.answer_index > k) q.answer_index--; }
+    if (act === "type") {
+      if (Array.isArray(q.options)) { q.answer = q.answer || q.options[q.answer_index] || ""; delete q.options; delete q.answer_index; }
+      else { q.options = q.answer ? [q.answer, ""] : ["", ""]; q.answer_index = 0; delete q.answer; }
+    }
+    drawQ();
+  });
+  $("#addq").onclick = () => { quiz.push({ question: "", options: ["", "", "", ""], answer_index: 0, explanation: "" }); drawQ(); $("#qeds").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  $("#jm").onclick = () => { if (!readJSON()) return; jsonMode = !jsonMode; $("#jm").classList.toggle("on", jsonMode); drawQ(); };
+  drawQ();
+  $("#fsave").onclick = async () => {
+    $("#ferr").textContent = "";
+    if (!readJSON()) return;
+    const num = v => v.trim() === "" ? undefined : Number(v);
+    const item = { ...extras, id: $("#f-id").value.trim(), title: $("#f-title").value.trim(), category: $("#f-cat").value.trim(),
+      collection: $("#f-coll").value.trim(), order: num($("#f-order").value), summary: $("#f-sum").value.trim(),
+      content: splitParas($("#f-content").value), quiz: quiz.map(q => { const o = { ...q }; if (!o.explanation) delete o.explanation; return o; }) };
+    const rt = num($("#f-rt").value); if (rt !== undefined) item.read_time_min = rt;
+    const take = $("#f-take").value.split("\n").map(s => s.trim()).filter(Boolean); if (take.length) item.key_takeaways = take;
+    if (item.order === undefined) delete item.order;
+    if (!item.id || !item.title || !item.category) { $("#ferr").textContent = "標題、分類、id 都要填"; return; }
+    try {
+      const d = await api("/api/admin/save", { pack: $("#f-pack").value.trim(), orig_id: id || "", item });
+      await admReload(); toast("已儲存"); go("/admin?tab=items&id=" + encodeURIComponent(d.id), true);
+    } catch (e) { $("#ferr").textContent = e.message; }
+  };
+  if ($("#fdel")) $("#fdel").onclick = async () => {
+    if (!confirm(`刪除「${it.title}」？\n（會留備份，可以在「備份」還原）`)) return;
+    try { await api("/api/admin/delete", { ids: [id] }); await admReload(); toast("已刪除"); go("/admin?tab=items", true); } catch (e) { alert(e.message); }
+  };
+}
+
+/* files */
+function admFilesHTML() {
+  return `<div class="hint">每個檔案是一包文章（data/*.json）。刪除或改名前都會自動備份。</div><div id="fbox">
+    ${adm.packs.map(p => `<div class="row"><span class="ic" style="font-size:1.2rem">🗂</span><div class="bd"><div class="tt">${esc(p.name)}</div>
+      <div class="sb">${p.error ? `<span class="err">${esc(p.error)}</span>` : `${p.items.length} 篇 · ${p.items.reduce((s, x) => s + x.q, 0)} 題`} · ${(p.size / 1024).toFixed(1)} KB · ${fmtTime(p.mtime)}</div></div>
+      <a class="ibtn" href="/api/admin/download?pack=${encodeURIComponent(p.name)}" aria-label="下載">⬇</a>
+      <button class="ibtn" data-ren="${esc(p.name)}" aria-label="改名">✎</button><button class="ibtn danger" data-del="${esc(p.name)}" aria-label="刪除">🗑</button></div>`).join("")}</div>`;
+}
+function admFilesBind() {
+  $("#fbox").onclick = async e => {
+    const b = e.target.closest("button[data-ren],button[data-del]"); if (!b) return;
+    try {
+      if (b.dataset.ren) { const n = prompt("新檔名（中英文、數字、- _）", b.dataset.ren); if (!n || n === b.dataset.ren) return; await api("/api/admin/pack", { action: "rename", pack: b.dataset.ren, new: n }); }
+      else { const p = adm.packs.find(x => x.name === b.dataset.del); if (!confirm(`刪除檔案「${p.name}」和裡面 ${p.items.length} 篇文章？\n（會留備份）`)) return; await api("/api/admin/pack", { action: "delete", pack: p.name }); }
+      await admReload(); toast("完成"); viewAdmin();
+    } catch (err) { alert(err.message); }
+  };
+}
+
+/* import (former upload page) */
+function admImportHTML() {
+  return `<div class="card"><h2>匯入 JSON</h2><p class="muted small">貼上 JSON 陣列（每篇一個物件）。可以只有題目沒有內文；問答題用 <code>answer</code> 代替 <code>options</code>。</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><label class="small">存檔名稱 <input class="txt" id="fn" placeholder="例：ds-ch5-9" /></label>
     <label class="small"><input type="checkbox" id="ow" /> 同名直接覆蓋</label></div>
     <textarea class="json" id="js" placeholder='[ { "id": "...", "category": "...", "title": "...", "quiz": [ ... ] } ]'></textarea>
     <div class="submitbar" style="margin-top:10px"><input type="file" id="files" accept=".json,application/json" multiple class="small" /><button class="btn pri" id="go">匯入</button></div>
-    <pre id="res" class="small pre" style="margin-top:10px"></pre></div>`, "上傳");
+    <pre id="res" class="small pre" style="margin-top:10px"></pre></div>`;
+}
+function admImportBind() {
   $("#go").onclick = async () => {
     const files = [];
     if ($("#js").value.trim()) files.push({ filename: ($("#fn").value.trim() || "upload") + ".json", content: $("#js").value });
@@ -469,7 +797,23 @@ function viewUpload() {
     const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files, overwrite: $("#ow").checked }) });
     const d = await r.json();
     $("#res").textContent = d.ok ? `已存 ${d.total_items} 篇、${d.total_questions} 題\n${(d.errors || []).join("\n")}` : (d.error || (d.errors || []).join("\n"));
-    if (d.ok) { await loadData(); toast("匯入完成"); }
+    if (d.ok) { await admReload(); toast("匯入完成"); }
+  };
+}
+
+/* backups */
+function admBackupsHTML() {
+  if (!adm.backups.length) return `<div class="card empty">還沒有備份。之後每次修改都會自動留一份。</div>`;
+  return `<div class="hint">每次修改前都會自動備份（保留最近 120 份）。還原會把該檔案換回當時的內容（還原前也會先備份現在的版本）。</div><div id="bbox">
+    ${adm.backups.map(b => `<div class="row"><span class="ic">🕘</span><div class="bd"><div class="tt">${esc(b.pack)}</div><div class="sb">${fmtTime(b.mtime)} · ${(b.size / 1024).toFixed(1)} KB</div></div>
+      <button class="btn" data-restore="${esc(b.file)}">還原</button></div>`).join("")}</div>`;
+}
+function admBackupsBind() {
+  if (!$("#bbox")) return;
+  $("#bbox").onclick = async e => {
+    const b = e.target.closest("button[data-restore]"); if (!b) return;
+    if (!confirm("把這個檔案還原成這個時間點的內容？")) return;
+    try { const d = await api("/api/admin/restore", { file: b.dataset.restore }); await admReload(); toast(`已還原 ${d.pack}（${d.items} 篇）`); viewAdmin(); } catch (err) { alert(err.message); }
   };
 }
 
