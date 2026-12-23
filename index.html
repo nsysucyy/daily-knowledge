@@ -221,11 +221,12 @@ input.txt { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line
 <body>
 <header>
   <div class="hbar">
-    <a class="brand" href="/" data-link><span class="logo">知</span><span class="t">每日知識</span></a>
+    <a class="brand" href="/daily" data-link><span class="logo">知</span><span class="t">每日知識</span></a>
     <nav class="tabs">
-      <a href="/" data-link data-tab="home">今日</a>
+      <a href="/daily" data-link data-tab="home">今日</a>
       <a href="/library" data-link data-tab="library">題庫</a>
       <a href="/admin" data-link data-tab="admin" id="tab-upload" class="hidden">管理</a>
+      <a href="/" title="一個晚上一個奇蹟">🌙 一個晚上</a>
     </nav>
     <div class="who" id="who"></div>
   </div>
@@ -328,6 +329,7 @@ function route() {
   if (p === "/library") { setTab("library"); return viewLibrary(); }
   if (p === "/upload") { history.replaceState({}, "", "/admin?tab=import"); setTab("admin"); return viewAdmin(); }
   if (p === "/admin") { setTab("admin"); return viewAdmin(); }
+  if (p === "/" || p === "/index.html") { history.replaceState({}, "", "/daily"); }
   setTab("home"); return viewHome();
 }
 

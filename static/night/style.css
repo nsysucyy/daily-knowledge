@@ -1,0 +1,378 @@
+/* 一個晚上一個奇蹟
+   版面的想法：上半是房間，下半是一張考卷。每個決定都寫成考卷上的一題，
+   考完用紅筆批改。夜裡考卷被檯燈照成暖色，天亮後變回白紙。 */
+
+@font-face {
+  font-family: "Iansui";
+  src: url("/static/vendor/iansui-subset.woff2?v=1") format("woff2");
+  font-display: swap;
+  font-weight: 400;
+}
+
+:root {
+  --ink: #10161f;          /* 夜色 */
+  --ink-2: #1a2230;
+  --paper: #f6f3e9;        /* 考卷 */
+  --paper-2: #efeadc;
+  --pencil: #2f3338;       /* 鉛筆：內文 */
+  --pencil-soft: #6b6e73;
+  --red: #d8362a;          /* 紅筆：唯一的強調色 */
+  --blue: #2b4a7a;         /* 原子筆：玩家寫的字 */
+  --rule: #cfc7b4;         /* 格線 */
+  --lamp: #ffcf7a;
+  --tint: 0;               /* 0=白天的白紙，1=檯燈下的暖色（JS 按時間調） */
+  --hand: "Iansui", "Noto Sans TC", sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC",
+          "Microsoft JhengHei", sans-serif;
+  --shell: min(720px, 100%);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0;
+  background: var(--ink);
+  color: var(--pencil);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.7;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+body { min-height: 100svh; }
+
+#app { width: var(--shell); margin: 0 auto; min-height: 100svh; display: flex; flex-direction: column; }
+
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+a { color: var(--blue); }
+
+/* ========== 開場 ========== */
+.title-screen {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  padding: 32px 22px calc(32px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(130% 80% at 22% 8%, rgba(255, 207, 122, .17), transparent 58%),
+    linear-gradient(#0d1420, #131b27);
+  color: #e8e3d7;
+  min-height: 100svh;
+}
+.title-screen h1 {
+  font-family: var(--hand);
+  font-size: clamp(2.9rem, 13vw, 4.6rem);
+  line-height: 1.08;
+  margin: 0 0 4px;
+  color: #f4efe2;
+  letter-spacing: .01em;
+  text-wrap: balance;
+}
+.title-screen h1 .m {
+  color: var(--lamp);
+  display: inline-block;
+}
+.title-screen .sub {
+  color: #9aa3b0; margin: 0 0 30px; font-size: .95rem; max-width: 30ch;
+}
+.modes { display: grid; gap: 12px; margin-bottom: 22px; }
+.mode {
+  display: block; width: 100%; text-align: left; padding: 16px 18px;
+  border: 1px solid rgba(232, 227, 215, .17); border-radius: 3px;
+  background: rgba(246, 243, 233, .045);
+  transition: border-color .18s, background .18s, transform .18s;
+}
+.mode:hover, .mode:focus-visible { border-color: var(--lamp); background: rgba(255, 207, 122, .09); }
+.mode:active { transform: translateY(1px); }
+.mode b { display: block; font-size: 1.12rem; color: #f4efe2; font-weight: 600; letter-spacing: .02em; }
+.mode span { display: block; color: #8e97a4; font-size: .87rem; line-height: 1.6; margin-top: 2px; }
+.mode.pri { background: rgba(255, 207, 122, .1); border-color: rgba(255, 207, 122, .4); }
+.title-foot { color: #6d7684; font-size: .8rem; line-height: 2; }
+.title-foot a { color: #9aa3b0; text-underline-offset: 3px; }
+
+/* ========== 遊戲：房間 ========== */
+/* 玩的時候：房間釘在上面、只有考卷捲動。
+   （不用 position:sticky——手機上 WebGL 的畫布會在捲動時糊到下面的內容。） */
+body.playing, body.playing #app { height: 100svh; overflow: hidden; }
+body.playing .paper {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  /* 自己一層：不然捲動時會把上面那塊 WebGL 畫布的殘影印到紙上 */
+  transform: translateZ(0);
+  isolation: isolate;
+}
+
+.stage {
+  position: relative; flex: 0 0 auto; z-index: 2;
+  height: 38svh; min-height: 190px; max-height: 340px;
+  background: #0b111c; overflow: hidden;
+}
+.stage canvas { display: block; width: 100%; height: 100%; }
+.stage .fallback { position: absolute; inset: 0; }
+.stage.flash::after {
+  content: ""; position: absolute; inset: 0; background: var(--red);
+  animation: flash 1.1s steps(2) 3; pointer-events: none; mix-blend-mode: screen; opacity: .3;
+}
+@keyframes flash { 0%, 49% { opacity: 0 } 50%, 100% { opacity: .32 } }
+
+/* 狀態列：做成考卷最上面那行填空 */
+.statusbar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  display: flex; align-items: baseline; gap: 14px;
+  padding: 10px 14px calc(10px + 14px);
+  font-size: .82rem; color: #e9e4d8;
+  background: linear-gradient(#0b111ce0, #0b111c00);
+  text-shadow: 0 1px 3px #0b111c;
+}
+.statusbar .clock { font-family: var(--hand); font-size: 1.5rem; line-height: 1; letter-spacing: .02em; }
+.statusbar .wx { opacity: .85; }
+.statusbar .right { margin-left: auto; display: flex; gap: 12px; align-items: baseline; }
+.statusbar button { color: inherit; opacity: .72; font-size: .82rem; border-bottom: 1px solid currentColor; }
+.statusbar button:hover { opacity: 1; }
+
+/* ========== 考卷 ========== */
+.paper {
+  flex: 1; position: relative; z-index: 1;
+  background:
+    linear-gradient(rgba(255, 207, 122, calc(var(--tint) * .12)), rgba(255, 207, 122, calc(var(--tint) * .12))),
+    var(--paper);
+  box-shadow: 0 -18px 40px rgba(0, 0, 0, .45);
+  padding: 0 0 calc(18px + env(safe-area-inset-bottom));
+  transition: background .8s linear;
+}
+.paper-head {
+  display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+  padding: 14px 18px 10px; border-bottom: 2px solid var(--pencil);
+  font-size: .78rem; color: var(--pencil-soft);
+}
+.paper-head .name { font-family: var(--hand); font-size: 1.05rem; color: var(--pencil); letter-spacing: .04em; }
+.paper-head .blank { border-bottom: 1px solid var(--rule); min-width: 3.2em; display: inline-block; }
+.paper-head .right { margin-left: auto; }
+
+/* 數值：四個小格子 */
+.vitals { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--rule); }
+.vital { padding: 9px 6px 8px; text-align: center; border-right: 1px solid var(--rule); }
+.vital:last-child { border-right: 0; }
+.vital .v { font-family: var(--hand); font-size: 1.32rem; line-height: 1.1; display: block; }
+.vital .k { display: block; font-size: .7rem; color: var(--pencil-soft); letter-spacing: .08em; }
+/* span 預設是 inline，不設 block 的話 height 不會生效，條會整塊畫下去 */
+.vital .bar { display: block; height: 3px; background: var(--rule); margin-top: 5px; }
+.vital .bar i { display: block; height: 3px; background: var(--pencil); transition: width .5s; }
+.vital.warn .v { color: var(--red); }
+.vital.warn .bar i { background: var(--red); }
+
+/* 天氣預報：13 格 */
+.forecast-wrap { position: relative; }
+/* 右緣漸層：提示還可以往右滑，不然最後一格看起來像被切壞 */
+.forecast-wrap::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 1px; width: 26px;
+  pointer-events: none;
+  background: linear-gradient(to right, rgba(246, 243, 233, 0), var(--paper));
+}
+.forecast { display: flex; overflow-x: auto; border-bottom: 1px solid var(--rule); scrollbar-width: none; }
+.forecast::-webkit-scrollbar { display: none; }
+.forecast .f {
+  flex: 0 0 auto; width: 3.6rem; padding: 7px 0 8px; text-align: center;
+  border-right: 1px solid var(--rule); font-size: .72rem; color: var(--pencil-soft);
+}
+.forecast .f:last-child { border-right: 0; }
+.forecast .f .h { display: block; }
+.forecast .f .t, .forecast .f .r { display: block; }
+.forecast .f .t { display: block; font-family: var(--hand); font-size: 1rem; color: var(--pencil); }
+.forecast .f.now { background: rgba(216, 54, 42, .07); }
+.forecast .f.now .h { color: var(--red); }
+.forecast .f.exam { box-shadow: inset 0 -3px 0 var(--red); }
+.forecast .f .r { display: block; font-size: .66rem; opacity: .75; }
+
+/* 題目：每個決定都是一題 */
+.sheet { padding: 4px 18px 0; }
+.q {
+  display: grid; grid-template-columns: 2.9em 1fr; gap: 0 2px;
+  padding: 11px 0 12px; border-bottom: 1px dashed var(--rule);
+  position: relative;
+}
+.q .no { font-family: var(--hand); font-size: 1.02rem; color: var(--pencil-soft); white-space: nowrap; }
+.q .ans {
+  font-family: var(--hand); color: var(--blue); font-size: 1.05rem;
+}
+.q .ask { font-weight: 600; color: var(--pencil); }
+.q .what { color: var(--pencil); }
+.q .said { color: var(--pencil-soft); font-size: .92rem; margin-top: 3px; }
+.q .said.bad { color: #9c4b3f; }
+.q .said.good { color: #3e6b4f; }
+.q .mark {
+  position: absolute; right: 0; top: 9px;
+  font-family: var(--hand); color: var(--red); font-size: 1.05rem;
+  opacity: 0; transform: rotate(-7deg) scale(.86);
+}
+.q.graded .mark { animation: ink .45s cubic-bezier(.3, 1.4, .5, 1) forwards; }
+.q .mark.luck { color: var(--pencil-soft); font-size: .8rem; transform: rotate(-7deg) scale(1); }
+@keyframes ink { to { opacity: 1; transform: rotate(-7deg) scale(1); } }
+
+/* 考完一科：卷面上畫一條線 */
+.exam-line {
+  margin: 14px -18px; padding: 11px 18px;
+  border-top: 2px solid var(--pencil); border-bottom: 2px solid var(--pencil);
+  background: rgba(47, 51, 56, .045);
+  font-size: .95rem; letter-spacing: .02em;
+}
+
+/* 事件：寫在邊上的字條 */
+.note-card {
+  margin: 10px 0 12px; padding: 10px 13px;
+  border-left: 3px solid var(--red); background: rgba(216, 54, 42, .055);
+  font-size: .95rem; color: var(--pencil);
+}
+.note-card.good { border-left-color: #3e6b4f; background: rgba(62, 107, 79, .06); }
+.note-card .tagline { display: block; font-size: .7rem; letter-spacing: .1em; color: var(--pencil-soft); margin-bottom: 1px; }
+
+/* 現在這一題：選項 */
+.now { padding: 14px 18px 6px; }
+.now .ask {
+  font-family: var(--hand); font-size: 1.22rem; color: var(--pencil);
+  margin: 0 0 10px; letter-spacing: .02em;
+}
+.choices { display: grid; gap: 7px; }
+.choice {
+  display: grid; grid-template-columns: 2.1em 1fr auto; align-items: baseline;
+  width: 100%; text-align: left; padding: 12px 12px 12px 4px;
+  border: 1px solid var(--rule); border-radius: 2px; background: rgba(255, 255, 255, .55);
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.choice:hover, .choice:focus-visible { border-color: var(--pencil); background: #fff; }
+.choice:active { transform: translateY(1px); }
+.choice .ltr { font-family: var(--hand); font-size: 1.08rem; color: var(--blue); text-align: center; }
+.choice .lb { color: var(--pencil); }
+.choice .lb em { display: block; font-style: normal; font-size: .8rem; color: var(--pencil-soft); }
+.choice .mn { font-size: .76rem; color: var(--pencil-soft); white-space: nowrap; padding-left: 8px; }
+.choice[disabled] { opacity: .45; }
+
+.subnav { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 18px 4px; font-size: .8rem; }
+.subnav button {
+  border: 1px solid var(--rule); padding: 6px 11px; border-radius: 2px; color: var(--pencil-soft);
+}
+.subnav button.on { border-color: var(--pencil); color: var(--pencil); }
+
+/* 考試中 */
+.examing { padding: 40px 18px 60px; text-align: center; }
+.examing .sub { color: var(--pencil-soft); font-size: .85rem; margin: 0 0 2px; letter-spacing: .06em; }
+.examing h3 { font-family: var(--hand); font-size: 2rem; margin: 0 0 18px; color: var(--pencil); letter-spacing: .08em; }
+.exam-bar { height: 4px; background: var(--rule); max-width: 280px; margin: 0 auto 14px; }
+.exam-bar i { display: block; height: 100%; background: var(--red); width: 0; animation: fill 2.8s linear forwards; }
+@keyframes fill { to { width: 100% } }
+.examing .muted { font-size: .92rem; min-height: 1.7em; }
+
+/* ========== 成績單 ========== */
+.report { background: var(--paper); min-height: 100svh; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+.report-head { padding: 26px 18px 16px; border-bottom: 2px solid var(--pencil); }
+.report-head .stamp {
+  display: inline-block; border: 2px solid var(--red); color: var(--red);
+  font-family: var(--hand); font-size: .9rem; padding: 2px 10px; letter-spacing: .14em;
+  transform: rotate(-3deg); margin-bottom: 12px;
+}
+.report-head h2 { font-size: clamp(1.6rem, 6.4vw, 2.2rem); font-weight: 600; margin: 0; line-height: 1.3; color: var(--pencil); letter-spacing: .01em; }
+.gpa-row { display: flex; align-items: flex-end; gap: 18px; padding: 18px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.gpa-big { font-family: var(--hand); font-size: 3.6rem; line-height: .95; color: var(--red); }
+.gpa-row .side { font-size: .85rem; color: var(--pencil-soft); line-height: 1.8; }
+.grades { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.grades th, .grades td { padding: 9px 18px; border-bottom: 1px solid var(--rule); text-align: left; }
+.grades th { font-size: .72rem; letter-spacing: .1em; color: var(--pencil-soft); font-weight: 400; }
+.grades td.n { font-family: var(--hand); font-size: 1.1rem; text-align: right; }
+.grades td.g { font-family: var(--hand); font-size: 1.15rem; color: var(--red); text-align: center; }
+.sec { padding: 20px 18px 6px; }
+.sec h3 {
+  font-family: var(--hand); font-size: 1.22rem; margin: 0 0 8px; color: var(--pencil);
+  letter-spacing: .03em;
+}
+.sec p { margin: 0 0 10px; font-size: .93rem; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: .9rem; }
+.kv dt { color: var(--pencil-soft); }
+.kv dd { margin: 0; font-size: .95rem; }
+.alt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+.alt div { background: var(--paper); padding: 10px 8px; text-align: center; }
+.alt .nm { font-size: .78rem; color: var(--pencil-soft); font-family: var(--body); }
+.alt .sc { font-family: var(--hand); font-size: 1.5rem; }
+.alt .you { background: rgba(216, 54, 42, .07); }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; padding: 22px 18px 0; }
+.btn {
+  border: 1px solid var(--pencil); padding: 11px 18px; border-radius: 2px;
+  font-size: .95rem; background: transparent; color: var(--pencil);
+}
+.btn.pri { background: var(--pencil); color: var(--paper); }
+.btn.red { border-color: var(--red); color: var(--red); }
+
+/* ========== 說明頁 ========== */
+.doc { background: var(--paper); min-height: 100svh; padding: 26px 18px calc(40px + env(safe-area-inset-bottom)); }
+.doc h2 { font-family: var(--hand); font-size: 1.7rem; margin: 0 0 4px; }
+.doc h3 { font-family: var(--hand); font-size: 1.15rem; margin: 22px 0 6px; }
+.doc table { width: 100%; border-collapse: collapse; font-size: .85rem; margin: 8px 0 4px; }
+.doc th, .doc td { border-bottom: 1px solid var(--rule); padding: 7px 6px; text-align: left; vertical-align: top; }
+.doc th { font-weight: 400; color: var(--pencil-soft); font-size: .74rem; letter-spacing: .06em; }
+.doc td.n { font-family: var(--hand); text-align: right; white-space: nowrap; }
+.doc .src { font-size: .78rem; color: var(--pencil-soft); }
+.doc p { font-size: .93rem; }
+
+/* ========== 共用 ========== */
+.toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 20;
+  background: var(--pencil); color: var(--paper); padding: 9px 16px; border-radius: 2px;
+  font-size: .88rem; box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+.muted { color: var(--pencil-soft); }
+.hand { font-family: var(--hand); }
+.red { color: var(--red); }
+.hide { display: none !important; }
+
+@media (min-width: 680px) {
+  .stage { height: 46svh; max-height: 420px; }
+  .sheet, .now, .paper-head, .sec, .btn-row { padding-left: 26px; padding-right: 26px; }
+  .grades th, .grades td { padding-left: 26px; padding-right: 26px; }
+}
+
+/* 電腦版：螢幕比考卷寬很多，兩側做成木頭書桌，考卷有陰影像真的放在桌上 */
+@media (min-width: 860px) {
+  html, body {
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgba(255, 207, 122, .055), transparent 60%),
+      #17120d;
+  }
+  #app { box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 28px 70px rgba(0, 0, 0, .55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .q.graded .mark { opacity: 1; transform: rotate(-7deg); }
+}
+
+/* ========== 真的要考 ========== */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin: 6px 0 4px; }
+.form-grid label { display: grid; gap: 3px; font-size: .84rem; color: var(--pencil-soft); }
+.form-grid input, .exam-row input {
+  font: inherit; font-size: 1rem; color: var(--pencil);
+  padding: 9px 10px; border: 1px solid var(--rule); border-radius: 2px; background: #fff; width: 100%;
+}
+.form-grid input:focus-visible, .exam-row input:focus-visible { outline: 2px solid var(--pencil); outline-offset: 1px; }
+.exam-row { display: grid; grid-template-columns: 1fr 7.5em auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+.exam-row button { color: var(--pencil-soft); padding: 6px 8px; font-size: 1rem; }
+
+.next-card {
+  border: 2px solid var(--pencil); border-radius: 2px; padding: 14px 16px; background: #fff;
+}
+.next-card b { display: block; font-size: 1.16rem; font-weight: 600; letter-spacing: .01em; }
+.next-card span { display: block; color: var(--pencil-soft); font-size: .9rem; margin-top: 3px; }
+
+.choice.act .ltr { font-size: 1.2rem; }
+.choice.right { border-color: #3e6b4f; background: rgba(62, 107, 79, .09); }
+.choice.wrong { border-color: var(--red); background: rgba(216, 54, 42, .07); }
+.choice[disabled] { opacity: 1; }
+.choice[disabled]:not(.right):not(.wrong) { opacity: .45; }
+
+.advice { margin: 0; padding-left: 1.3em; font-size: .93rem; }
+.advice li { margin-bottom: 9px; }
+.advice b { font-weight: 600; }
+
+.curve { width: 100%; height: auto; display: block; margin: 4px 0 2px; }
+
+.prompt {
+  width: 100%; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .8rem; line-height: 1.6;
+  padding: 11px 12px; border: 1px solid var(--rule); border-radius: 2px; background: #fff;
+  color: var(--pencil); resize: vertical;
+}

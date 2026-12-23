@@ -21,6 +21,7 @@ DATA_DIR = BASE_DIR / "data"
 STATE_DIR = BASE_DIR / "state"
 DB_PATH = STATE_DIR / "app.db"
 INDEX_FILE = BASE_DIR / "index.html"
+GAME_FILE = BASE_DIR / "night.html"
 ENV_FILE = BASE_DIR / ".env"
 
 
@@ -56,7 +57,25 @@ ADMIN_USERS = {
 # Token for scripted pushes (POST /api/push). Empty = push API disabled. Never commit it.
 PUSH_TOKEN = os.environ.get("DK_PUSH_TOKEN", "")
 SPA_PREFIXES = ("/k/", "/c/")
-SPA_PATHS = ("/", "/index.html", "/library", "/upload", "/admin")
+# 舊的題庫 app（index.html）：今日一題搬到 /daily，/ 讓給遊戲
+SPA_PATHS = ("/daily", "/index.html", "/library", "/upload", "/admin")
+# 新的遊戲（night.html）
+GAME_PATHS = ("/", "/night", "/night.html")
+STATIC_DIR = BASE_DIR / "static"
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".webp": "image/webp",
+    ".txt": "text/plain; charset=utf-8",
+    ".ico": "image/x-icon",
+}
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}$")
 
 SESSION_COOKIE = "dk_session"
@@ -493,11 +512,42 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
     def _is_https(self) -> bool:
         return self._base_url().startswith("https://")
 
+    def _send_static(self, path: str):
+        """送 static/ 底下的檔案。網址都帶 ?v=，所以可以放心讓瀏覽器快取一陣子。"""
+        rel = path[len("/static/"):]
+        if not rel or rel.endswith("/"):
+            self._send_bytes(404, "text/plain; charset=utf-8", b"Not Found")
+            return
+        try:
+            target = (STATIC_DIR / rel).resolve()
+            target.relative_to(STATIC_DIR.resolve())
+        except (ValueError, OSError):
+            self._send_bytes(403, "text/plain; charset=utf-8", b"Forbidden")
+            return
+        if not target.is_file():
+            self._send_bytes(404, "text/plain; charset=utf-8", b"Not Found")
+            return
+        ctype = MIME.get(target.suffix.lower(), "application/octet-stream")
+        body = target.read_bytes()
+        etag = '"%s"' % hashlib.sha256(body).hexdigest()[:16]
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return
+        # vendor（three.js、字型）很少變，其他的短一點；破快取靠網址的 ?v=
+        max_age = 604800 if rel.startswith("vendor/") else 3600
+        self._send_bytes(200, ctype, body, extra_headers=[
+            ("Cache-Control", f"public, max-age={max_age}"),
+            ("ETag", etag),
+        ])
+
     def _send_bytes(self, status: int, content_type: str, body: bytes, extra_headers=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if not any(k.lower() == "cache-control" for k, _ in (extra_headers or [])):
+            self.send_header("Cache-Control", "no-store")
         if extra_headers:
             for k, v in extra_headers:
                 self.send_header(k, v)
@@ -577,7 +627,14 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        if path in SPA_PATHS or path.startswith(SPA_PREFIXES):
+        if path in GAME_PATHS:
+            if not GAME_FILE.exists():
+                self._send_bytes(404, "text/plain; charset=utf-8", b"night.html not found")
+                return
+            self._send_bytes(200, "text/html; charset=utf-8", GAME_FILE.read_bytes())
+        elif path.startswith("/static/"):
+            self._send_static(path)
+        elif path in SPA_PATHS or path.startswith(SPA_PREFIXES):
             if not INDEX_FILE.exists():
                 self._send_bytes(404, "text/plain; charset=utf-8", b"index.html not found")
                 return
