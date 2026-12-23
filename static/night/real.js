@@ -159,7 +159,7 @@ export class RealUI {
     this.room.setTime(this.now());
     if (!hasWebGL()) return;
     try {
-      const { Room3D } = await import("./scene3d.js?v=1");
+      const { Room3D } = await import("./scene3d.js?v=2");
       const r3 = new Room3D();
       if (r3.mount(this.stage)) { this.room.dispose(); this.room = r3; this.room.setTime(this.now()); }
     } catch (e) { /* 平面版就好 */ }

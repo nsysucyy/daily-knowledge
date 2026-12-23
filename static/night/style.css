@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "Iansui";
-  src: url("/static/vendor/iansui-subset.woff2?v=1") format("woff2");
+  src: url("/static/vendor/iansui-subset.woff2?v=2") format("woff2");
   font-display: swap;
   font-weight: 400;
 }
@@ -72,6 +72,7 @@ a { color: var(--blue); }
 }
 .title-screen .sub {
   color: #9aa3b0; margin: 0 0 30px; font-size: .95rem; max-width: 30ch;
+  text-wrap: pretty;
 }
 .modes { display: grid; gap: 12px; margin-bottom: 22px; }
 .mode {
@@ -329,6 +330,7 @@ body.playing .paper {
 
 /* 電腦版：螢幕比考卷寬很多，兩側做成木頭書桌，考卷有陰影像真的放在桌上 */
 @media (min-width: 860px) {
+  .title-screen .sub { max-width: 40ch; }
   html, body {
     background:
       radial-gradient(120% 80% at 50% 0%, rgba(255, 207, 122, .055), transparent 60%),

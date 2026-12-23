@@ -75,7 +75,7 @@ function story(seed) {
 async function realMode() {
   document.title = "今晚真的要考｜一個晚上一個奇蹟";
   app.innerHTML = `<div class="doc"><p class="muted">載入中…</p></div>`;
-  const { RealUI } = await import("./real.js?v=1");
+  const { RealUI } = await import("./real.js?v=2");
   new RealUI(app, { onExit: () => go("#/") }).start();
 }
 
