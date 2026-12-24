@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8" />
-<script src="/static/move.js?v=1"></script>
+<script src="/static/move.js?v=2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#14161b" media="(prefers-color-scheme: dark)" />
@@ -377,7 +377,8 @@ function renderArticle(it, isToday) {
       ${done && done.answers && done.answers.length ? `<button class="btn" id="last">看上次作答</button>` : ""}
       <button class="btn ghost hidden" id="retry">重新作答</button></div></div>`;
   mount(head + prose + (nQ ? quiz : "") + relatedHTML(it), it.title);
-  if (isToday) history.replaceState({}, "", "/");
+  // 題庫住在 /daily（`/` 是遊戲），今天這篇的網址要回到 /daily，不能寫成 /
+  if (isToday) history.replaceState({}, "", "/daily");
   if (nQ) setupQuiz(it);
   if ($("#share")) $("#share").onclick = async () => {
     const url = location.origin + kURL(it.id);
