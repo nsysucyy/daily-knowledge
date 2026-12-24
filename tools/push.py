@@ -35,7 +35,7 @@ if len(args) > 1:
 body = json.dumps({"pack": pack, "items": items, "delete": deletes, "dry_run": dry}, ensure_ascii=False).encode()
 req = urllib.request.Request(f"http://127.0.0.1:{port}/api/push", data=body, method="POST",
                              headers={"Content-Type": "application/json", "Authorization": "Bearer " + token,
-                                      "X-Forwarded-Proto": "https", "X-Forwarded-Host": "dailyknowledge.onlte.com"})
+                                      "X-Forwarded-Proto": "https", "X-Forwarded-Host": "exam.onlte.com"})
 try:
     with urllib.request.urlopen(req, timeout=30) as r:
         print(json.dumps(json.loads(r.read()), ensure_ascii=False, indent=1))
