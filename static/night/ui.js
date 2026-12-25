@@ -1,18 +1,15 @@
 // 劇情模式的畫面。上半是房間，下半是一張考卷。
 // 這個檔只管「畫」與「接按鈕」，規則一律在 engine.js。
 
-import * as E from "./engine.js?v=3";
-import * as B from "./body.js?v=3";
-import * as L from "./learn.js?v=3";
-import { poseFor, effectFor, windowColor, cn, choiceSpans } from "./look.js?v=3";
-import { Room2D, hasWebGL } from "./room2d.js?v=3";
+import * as E from "./engine.js?v=4";
+import * as B from "./body.js?v=4";
+import * as L from "./learn.js?v=4";
+import { poseFor, effectFor, windowColor, cn, choiceSpans } from "./look.js?v=4";
+import { Room2D, hasWebGL } from "./room2d.js?v=4";
 
 const LETTERS = "ABCDEFGHJKLM";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const dur = m => m >= 60 ? (m / 60).toFixed(1).replace(/\.0$/, "") + " 小時" : m + " 分";
-
-// 引擎做完不會寫敘述的選項
-const SILENT = new Set(["window", "help"]);
 
 // 三個一列的小格子放不下全名，畫面上用短的（考卷上記的、朗讀的還是全名）
 const SHORT = {
@@ -69,7 +66,7 @@ export class StoryUI {
     this.syncRoom();
     if (!hasWebGL()) return;
     try {
-      const { Room3D } = await import("./scene3d.js?v=3");
+      const { Room3D } = await import("./scene3d.js?v=4");
       const r3 = new Room3D();
       if (r3.mount(this.stage)) {
         this.room.dispose();
@@ -237,6 +234,10 @@ export class StoryUI {
         </div>`);
         return;
       }
+      if (line.kind === "miracle") {
+        out.push(`<div class="note-card miracle${fresh}"><span class="tagline">今晚的奇蹟</span>${esc(line.text.replace(/^✦ /, ""))}</div>`);
+        return;
+      }
       if (line.kind === "exam") {
         out.push(`<div class="exam-line${fresh}"><b>${esc(line.text)}</b></div>`);
         return;
@@ -268,9 +269,10 @@ export class StoryUI {
         const w = spans[i];
         const label = w < 3 && SHORT[o.id] ? SHORT[o.id]
           : o.id === "study_hard" && o.label.length > 8 ? "硬讀這一科"      // 科目名稱左邊那格就有
-          : w < 3 && o.id === "sleep_alarm" ? o.label.replace("去睡，鬧鐘設", "睡到") : o.label;
+          : w < 3 && o.id === "sleep_alarm" ? "去睡" : o.label;
         const side = o.id === "study" && pv ? `讀到 ${pv.chapter}／${pv.chapters} 章`
           : w < 3 && o.id === "buy_drink" ? "49 元"
+          : w < 3 && o.id === "sleep_alarm" ? o.label.replace("去睡，鬧鐘設", "到")
           : w < 3 && o.id === "water" ? "伸展" : SHORT_HINT[o.hint] || o.hint;
         return `<button class="choice w${w}" type="button" data-pick="${esc(o.id)}"
             aria-label="${esc(`${LETTERS[i] || ""}，${o.label}，${dur(o.minutes)}${side ? `，${side}` : ""}`)}">
@@ -298,11 +300,14 @@ export class StoryUI {
     E.choose(g, id);
 
     // 把這次的選擇標進紀錄裡（engine 只記敘述，畫面要知道是第幾個選項）
-    const said = SILENT.has(id) ? null : g.log.slice(before).find(l => !l.ev && !l.pick);
+    const said = g.log.slice(before).find(l => !l.ev && !l.pick);
     if (said) { said.pick = opt.label; said.letter = LETTERS[idx]; }
-    // 沒有敘述的事一樣要寫在考卷上，不然像沒按到
-    else g.log.splice(before, 0, { t: g.clock, text: "", kind: "note", pick: opt.label, letter: LETTERS[idx] });
     this.newFrom = before;
+    // 遇到今晚的奇蹟：房間亮一下
+    if (g.log.slice(before).some(l => l.kind === "miracle")) {
+      this.stage.classList.add("glow");
+      setTimeout(() => this.stage.classList.remove("glow"), 3200);
+    }
 
     // 事件的畫面特效
     for (const ev of g.eventsFired.slice(firedBefore)) {

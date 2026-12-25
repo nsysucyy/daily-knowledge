@@ -4,10 +4,10 @@
 // 狀態只存「幾點做了什麼」（localStorage），身體每次都重算，
 // 關掉網頁再回來不會亂，也不會偷偷累積看不見的數字。
 
-import * as B from "./body.js?v=3";
-import { plan, buildBody, hhmm, RULES } from "./coach.js?v=3";
-import { Room2D, hasWebGL } from "./room2d.js?v=3";
-import { poseFor } from "./look.js?v=3";
+import * as B from "./body.js?v=4";
+import { plan, buildBody, hhmm, RULES } from "./coach.js?v=4";
+import { Room2D, hasWebGL } from "./room2d.js?v=4";
+import { poseFor } from "./look.js?v=4";
 
 const KEY = "night_real_v1";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -159,7 +159,7 @@ export class RealUI {
     this.room.setTime(this.now());
     if (!hasWebGL()) return;
     try {
-      const { Room3D } = await import("./scene3d.js?v=3");
+      const { Room3D } = await import("./scene3d.js?v=4");
       const r3 = new Room3D();
       if (r3.mount(this.stage)) { this.room.dispose(); this.room = r3; this.room.setTime(this.now()); }
     } catch (e) { /* 平面版就好 */ }

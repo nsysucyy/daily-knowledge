@@ -3,12 +3,12 @@
 // 時間用「21 點起算的小時」：21 = 當天 21:00，24 = 午夜，33 = 隔天 9:00。
 // 存檔 = 種子 + 按過的選項代號，重播就能完全還原。
 
-import { makeR, draw, chance, range, clamp } from "./rng.js?v=3";
-import * as B from "./body.js?v=3";
-import * as L from "./learn.js?v=3";
-import { rollFate } from "./fate.js?v=3";
-import { byId as eventCard } from "./events.js?v=3";
-import { pGame } from "./world.js?v=3";
+import { makeR, draw, chance, range, clamp } from "./rng.js?v=4";
+import * as B from "./body.js?v=4";
+import * as L from "./learn.js?v=4";
+import { rollFate } from "./fate.js?v=4";
+import { byId as eventCard } from "./events.js?v=4";
+import { pGame } from "./world.js?v=4";
 
 export const START = 21;
 const EXAM_MIN = 100;                 // 一場考試幾分鐘
@@ -200,6 +200,8 @@ export function choose(g, id) {
   const r = makeR(`${g.seed}/${g.picks.length - (g.luck0 ?? 0)}`);
   const mins = opt.minutes;
 
+  const from = g.clock;
+
   if (opt.id.startsWith("exam")) { doExam(g, opt, r); return g; }
 
   switch (opt.id) {
@@ -236,12 +238,30 @@ export function choose(g, id) {
       say(g, "喝水、站起來拉一下背。");
       break;
     }
+    case "window": {
+      // 第一次最有用，一直看就只是在發呆
+      g.windowUses = (g.windowUses ?? 0) + 1;
+      advance(g, h2(mins));
+      g.san = clamp(g.san + 4 * Math.pow(0.6, g.windowUses - 1));
+      B.addStrain(g.body, -2);
+      say(g, windowView(g));
+      break;
+    }
+    case "help": {
+      g.flags.helpedRoommate = true;        // 他早上會叫你：多一個鬧鐘
+      advance(g, h2(mins));
+      g.san = clamp(g.san + 5);
+      say(g, "室友卡在你也卡過的那一題。講到一半，兩個人都懂了。他說：「明天我叫你。」");
+      break;
+    }
     case "nap": doSleep(g, h2(mins), r, true); break;
     case "sleep_alarm": doSleep(g, h2(mins), r, false); break;
     default: advance(g, h2(mins)); break;
   }
 
+  miracleStep(g, opt.id, from);
   fireEvents(g, { asleep: opt.id === "sleep_alarm" || opt.id === "nap" });
+  if (g.flags.helpedRoommate) checkMiracle(g, "help");     // 陪哭的室友坐一下也算幫過
   healthCheck(g, r);
   if (!g.over && nextExamAt(g) == null) finish(g);
   return g;
@@ -298,7 +318,7 @@ function doSleep(g, hours, r, isNap) {
   g.clock += hours;
   for (const s of g.subjects) L.consolidate(s, { sleptHours: real });
   g.san = clamp(g.san + (isNap ? 6 : 14 * Math.min(1, real / 5)));
-  const alarms = 1 + (g.flags.helpedRoommate ? 1 : 0);
+  const alarms = 1 + (g.flags.helpedRoommate ? 1 : 0) + (g.extraAlarm ? 1 : 0);
   const p = B.oversleepP({ slept: real, caf: g.body.caf, alarms, alert: plan.alert });
   const miracleSaves = g.fate.miracle.reward === "noOversleep" && g.flags.miracle;
   if (!isNap && chance(r, p, "oversleep") && !miracleSaves) {
@@ -355,17 +375,39 @@ function healthCheck(g, r) {
   }
 }
 
+/** 這一步有沒有碰到今晚的奇蹟。from 是開始做的時間，g.clock 是做完的時間。 */
+function miracleStep(g, id, from) {
+  const w = g.fate.miracle.when;
+  const during = w.from == null || (from <= w.to && g.clock >= w.from);
+  if (w.action === "window" && id === "window" && during) checkMiracle(g, "window");
+  if (w.action === "hot_drink" && id === "coffee" && during) checkMiracle(g, "hot_drink");
+  if (w.action === "nophone") {
+    // 那一小時裡滑了手機或睡掉了就沒有；撐過去之後，讀書的時候才發現
+    if (["phone", "nap", "sleep_alarm"].includes(id) && from < w.to && g.clock > w.from) g.quietBroken = true;
+    if (id.startsWith("study") && g.clock >= w.to && !g.quietBroken) checkMiracle(g, "nophone");
+  }
+}
+
 function checkMiracle(g, action) {
   const m = g.fate.miracle;
-  if (g.flags.miracle || !m.when) return;
-  if (m.when.action !== action) return;
-  if (m.when.from != null && (g.clock < m.when.from || g.clock > m.when.to)) return;
+  if (g.flags.miracle || m.when.action !== action) return;
   g.flags.miracle = true;
   g.san = clamp(g.san + 14);
   if (m.reward === "mastery") for (const s of g.subjects) s.ch.forEach(c => { c.known = Math.min(1, c.known + 0.08); });
   if (m.reward === "efficiency") g.secondWindUntil = g.clock + 2.5;
   if (m.reward === "health") B.addStrain(g.body, -25);
   say(g, `✦ ${m.label}：${m.note}`, "miracle");
+}
+
+/** 看窗外看到什麼：跟著時間和天氣走 */
+function windowView(g) {
+  if (g.windowUses > 3) return "還是同一扇窗。你只是不想回座位。";
+  if (g.fate.weather.typhoon) return "雨是橫的，對面的招牌一直晃。你把窗戶又關緊一點。";
+  if (g.clock < 24) return "對面大樓還亮著十幾盞燈。原來不是只有你。";
+  if (g.clock < 28) return "路燈下面一個人都沒有。看了一會兒，眼睛沒那麼酸了。";
+  if (g.clock < 30.5) return "天邊有一點點灰。最早的那班公車亮著燈開過去。";
+  if (g.clock < 33) return "天亮了。樓下有人在遛狗，看起來昨晚有睡。";
+  return "外面是很普通的一天，路上的人走得都不趕。";
 }
 
 /* ---------------- 考試 ---------------- */

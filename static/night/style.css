@@ -131,6 +131,12 @@ body.playing .paper {
   content: ""; position: absolute; inset: 0; background: var(--red);
   animation: flash 1.1s steps(2) 3; pointer-events: none; mix-blend-mode: screen; opacity: .3;
 }
+.stage.glow::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(90% 120% at 60% 20%, rgba(255, 224, 150, .75), rgba(255, 207, 122, 0) 70%);
+  mix-blend-mode: screen; animation: glow 3.2s ease-out;
+}
+@keyframes glow { 18% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes flash { 0%, 49% { opacity: 0 } 50%, 100% { opacity: .32 } }
 
 /* 狀態列：做成考卷最上面那行填空 */
@@ -251,6 +257,8 @@ body.playing .paper {
   font-size: .95rem; color: var(--pencil);
 }
 .note-card.good { border-left-color: #3e6b4f; background: rgba(62, 107, 79, .06); }
+.note-card.miracle { border-left-color: #d79a2b; background: rgba(255, 207, 122, .3); }
+.note-card.miracle .tagline { color: #8a5d0c; }
 .note-card .tagline { font-size: .76rem; letter-spacing: .04em; color: var(--pencil-soft); margin-right: .7em; }
 .note-card .said { display: block; font-size: .84rem; color: var(--pencil-soft); }
 

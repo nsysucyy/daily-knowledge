@@ -3,9 +3,9 @@
 //
 // 分開的用意：同一個晚上可以用不同的玩法重來比較（成績單的「別種過法」）。
 
-import { makeR, draw, chance, range, int, pick, gauss, shuffle } from "./rng.js?v=3";
-import { REAL, nightly, TYPHOON_RULE } from "./world.js?v=3";
-import { schedule, byId } from "./events.js?v=3";
+import { makeR, draw, chance, range, int, pick, gauss, shuffle } from "./rng.js?v=4";
+import { REAL, nightly, TYPHOON_RULE } from "./world.js?v=4";
+import { schedule, byId } from "./events.js?v=4";
 
 export const HOURS = Array.from({ length: 13 }, (_, i) => 21 + i);   // 21:00 → 隔天 9:00
 export const EXAM_TIMES = [9, 13, 18];
@@ -93,7 +93,8 @@ export function rollFate(seed, opts = {}) {
   const aiWrongRate = range(r, 0.05, 0.3, "aiwrong");
 
   // 今晚的奇蹟
-  const miracle = pick(r, MIRACLES, "miracle");
+  // （悶熱的晚上沒有「最冷的時候」，不出熱飲那一種）
+  const miracle = pick(r, MIRACLES.filter(m => !(w.hot && m.id === "warm_drink")), "miracle");
 
   return {
     seed, exams, extraExam, weather: { ...w, tempDrop }, forecast, classOff, events,
@@ -103,7 +104,10 @@ export function rollFate(seed, opts = {}) {
   };
 }
 
-/** 每晚一個奇蹟：要在對的時間做對的事才遇得到。 */
+/**
+ * 每晚一個奇蹟：要在對的時間做對的事才遇得到。
+ * action 由 engine.js 的 miracleStep 判斷；新增一種就要在那裡加，並在 tests/miracle.test.mjs 補一題。
+ */
 export const MIRACLES = [
   { id: "dawn_window", label: "凌晨的那道光", hint: "天還沒亮的時候往窗外看",
     when: { from: 28, to: 30.5, action: "window" }, reward: "san", note: "看到整座城市只有你還醒著。" },
@@ -111,10 +115,10 @@ export const MIRACLES = [
     when: { action: "study_last" }, reward: "mastery", note: "最後一頁剛好就是明天的第一大題。" },
   { id: "kind_roommate", label: "有人幫你叫起床", hint: "睡前先幫過室友一次",
     when: { action: "help" }, reward: "noOversleep", note: "室友記得你明天有考試。" },
-  { id: "quiet_hour", label: "最安靜的那小時", hint: "半夜兩點到三點之間不要碰手機",
+  { id: "quiet_hour", label: "最安靜的那小時", hint: "半夜兩點到三點醒著，而且不要碰手機",
     when: { from: 26, to: 27, action: "nophone" }, reward: "efficiency", note: "整個世界安靜到只剩筆的聲音。" },
-  { id: "warm_drink", label: "剛好還熱著", hint: "在最冷的時候喝熱的",
-    when: { action: "hot_drink" }, reward: "health", note: "手回暖的那一刻，心跳也穩下來。" },
+  { id: "warm_drink", label: "剛好還熱著", hint: "半夜最冷的那幾個小時，泡一杯熱的",
+    when: { from: 26, to: 30, action: "hot_drink" }, reward: "health", note: "手回暖的那一刻，心跳也穩下來。" },
 ];
 
 export const WEATHER_TYPES = WEATHER;

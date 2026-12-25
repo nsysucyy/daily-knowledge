@@ -22,6 +22,8 @@ const POLICIES = {
   },
   "早睡": g => (g.clock >= 23.5 ? "sleep_alarm" : "study"),
   "直接睡": g => "sleep_alarm",
+  "早睡、先幫室友": g => (!g.flags.helpedRoommate ? "help" : g.clock >= 23.5 ? "sleep_alarm" : "study"),
+  "早睡、一直看窗外": g => (g.clock >= 23.5 ? "sleep_alarm" : g.picks.at(-1) === "window" ? "study" : "window"),
   "一直滑手機": g => "phone",
   "咖啡續命": g => (g.coffees < 4 && g.clock > 23 ? "coffee" : "study_hard"),
   "亂按": (g, r) => { const o = E.options(g); return o[Math.floor(r() * o.length)].id; },

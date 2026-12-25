@@ -5,7 +5,7 @@
 // 沒有 WebGL 的裝置呼叫 mount 會回 false，由畫面那邊改用平面版。
 
 import * as T from "../vendor/three.module.js";
-import { windowColor, lightPlan, POSES } from "./look.js?v=3";
+import { windowColor, lightPlan, POSES } from "./look.js?v=4";
 
 /* 磁磚地板：用 canvas 畫一張貼圖（台灣老公寓的那種米色磁磚） */
 function tileTexture() {
