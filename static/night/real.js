@@ -4,10 +4,10 @@
 // 狀態只存「幾點做了什麼」（localStorage），身體每次都重算，
 // 關掉網頁再回來不會亂，也不會偷偷累積看不見的數字。
 
-import * as B from "./body.js";
-import { plan, buildBody, hhmm, RULES } from "./coach.js";
-import { Room2D, hasWebGL } from "./room2d.js";
-import { poseFor } from "./look.js";
+import * as B from "./body.js?v=3";
+import { plan, buildBody, hhmm, RULES } from "./coach.js?v=3";
+import { Room2D, hasWebGL } from "./room2d.js?v=3";
+import { poseFor } from "./look.js?v=3";
 
 const KEY = "night_real_v1";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -159,7 +159,7 @@ export class RealUI {
     this.room.setTime(this.now());
     if (!hasWebGL()) return;
     try {
-      const { Room3D } = await import("./scene3d.js?v=2");
+      const { Room3D } = await import("./scene3d.js?v=3");
       const r3 = new Room3D();
       if (r3.mount(this.stage)) { this.room.dispose(); this.room = r3; this.room.setTime(this.now()); }
     } catch (e) { /* 平面版就好 */ }
@@ -173,21 +173,22 @@ export class RealUI {
 
     const alert = B.alertness(body, now);
     this.host.querySelector("#st-clock").textContent = hhmm(now);
-    this.host.querySelector("#st-sub").textContent = p.done
+    // 科目名稱自己取的，可能很長：名稱可以縮成「…」，剩多久一定要看得到
+    this.host.querySelector("#st-sub").innerHTML = p.done
       ? "考完了"
-      : `${esc(p.first.name)}　${fmtGap(p.first.at - now)}後`;
+      : `<span class="nm">${esc(p.first.name)}</span><span class="gap">${fmtGap(p.first.at - now)}後</span>`;
     this.room?.setTime?.(now);
     this.room?.setPose?.(this.tab === "quiz" ? "study" : poseFor("study"));
 
     this.paper.innerHTML = `
-      ${this.vitals(alert, body, p)}
+      <div class="pinned">${this.vitals(alert, body, p)}
       <div class="subnav">
         ${["plan", "quiz", "ai"].map(t => `<button type="button" data-tab="${t}"
           class="${this.tab === t ? "on" : ""}">${{ plan: "今晚怎麼過", quiz: "做題目", ai: "給 AI 的 prompt" }[t]}</button>`).join("")}
-      </div>
+      </div></div>
       <div id="tabbody"></div>`;
     this.paper.querySelectorAll("[data-tab]").forEach(b => {
-      b.onclick = () => { this.tab = b.dataset.tab; this.render(); };
+      b.onclick = () => { this.tab = b.dataset.tab; this.render(); this.paper.scrollTop = 0; };
     });
     const body_ = this.paper.querySelector("#tabbody");
     if (this.tab === "plan") this.renderPlan(body_, p, now);
@@ -202,7 +203,7 @@ export class RealUI {
       <span class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span></div>`;
     return `<div class="vitals">
       ${cell("清醒", alert, alert, alert < 40)}
-      ${cell("咖啡因", caf + "mg", (caf / 300) * 100, caf > 200)}
+      ${cell("咖啡因", caf + "<small>mg</small>", (caf / 300) * 100, caf > 200)}
       ${cell("肚子", Math.round(body.sat), body.sat, body.sat < 25)}
       ${cell("水分", Math.round(body.water), body.water, body.water < 35)}
     </div>`;
@@ -224,7 +225,7 @@ export class RealUI {
           <b>${esc(nextThing.what)}</b>
           <span>${esc(nextThing.why)}</span>
         </div>
-        <div class="choices" style="margin-top:12px">
+        <div class="choices acts">
           <button class="choice act" type="button" data-act="coffee"><span class="ltr">☕</span><span class="lb">我喝了咖啡<em>一杯約 ${RULES.cupMg} 毫克</em></span></button>
           <button class="choice act" type="button" data-act="meal"><span class="ltr">🍚</span><span class="lb">我吃了東西</span></button>
           <button class="choice act" type="button" data-act="water"><span class="ltr">💧</span><span class="lb">我喝了水</span></button>
@@ -277,11 +278,10 @@ export class RealUI {
     if (!acts.length) return "";
     const name = { coffee: "咖啡", meal: "吃東西", water: "喝水", sleep: "睡覺", study: "讀書" };
     return `<div class="sec"><h3>你今晚做了什麼</h3>
-      <div class="sheet" style="padding:0">
+      <div class="sheet flat">
         ${acts.slice().reverse().map(a => `<div class="q">
           <span class="no">${hhmm(a.t)}</span>
-          <span><span class="what">${name[a.kind] ?? a.kind}</span>
-          ${a.kind === "sleep" ? `<span class="said">睡了 ${a.hours ?? "?"} 小時</span>` : ""}</span>
+          <span class="what">${name[a.kind] ?? a.kind}${a.kind === "sleep" ? `，睡了 ${a.hours ?? "?"} 小時` : ""}</span>
         </div>`).join("")}
       </div></div>`;
   }
@@ -372,12 +372,15 @@ export class RealUI {
       this.quiz.picked = +b.dataset.opt;
       if (this.quiz.picked === q.answer_index) this.quiz.right++;
       this.render();
+      // 題目長的時候詳解會在畫面外：帶過去，不用自己滑
+      this.paper.querySelector("#nx")?.scrollIntoView({ block: "nearest" });
     });
     const nx = host.querySelector("#nx");
     if (nx) nx.onclick = () => {
       this.quiz.i++; this.quiz.picked = null;
       if (this.quiz.i % 5 === 0) { this.state.acts.push({ t: this.now(), kind: "study" }); save(this.state); }
       this.render();
+      this.paper.scrollTop = 0;
     };
   }
 

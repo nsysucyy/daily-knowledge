@@ -14,9 +14,9 @@
 //   then     [{ id, p, after }] 之後可能引出的事（after 是幾小時後）
 //   tag      分類，給畫面配色與音效用
 
-import { clamp, draw, chance, range, pick, shuffle } from "./rng.js";
-import * as B from "./body.js";
-import * as L from "./learn.js";
+import { clamp, draw, chance, range, pick, shuffle } from "./rng.js?v=3";
+import * as B from "./body.js?v=3";
+import * as L from "./learn.js?v=3";
 
 const san = (g, d) => { g.san = clamp(g.san + d); };
 // 花時間一律透過引擎給的 ctx.time：它不會讓事件把你推過考試時間

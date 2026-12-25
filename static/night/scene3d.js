@@ -5,7 +5,7 @@
 // 沒有 WebGL 的裝置呼叫 mount 會回 false，由畫面那邊改用平面版。
 
 import * as T from "../vendor/three.module.js";
-import { windowColor, lightPlan, POSES } from "./look.js";
+import { windowColor, lightPlan, POSES } from "./look.js?v=3";
 
 /* 磁磚地板：用 canvas 畫一張貼圖（台灣老公寓的那種米色磁磚） */
 function tileTexture() {
@@ -50,14 +50,13 @@ export class Room3D {
     if (!this.renderer || !this.renderer.getContext()) return false;
     this.el = el;
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    this.renderer.setSize(el.clientWidth, Math.max(180, el.clientHeight));
     el.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
 
     this.scene = new T.Scene();
-    this.camera = new T.PerspectiveCamera(42, el.clientWidth / Math.max(180, el.clientHeight), 0.1, 60);
+    this.camera = new T.PerspectiveCamera(42, 1.6, 0.1, 60);
     this.camFrom = [2.55, 1.95, 3.15];
     this.camAt = [-0.15, 1.1, -0.55];
     this.camera.position.set(...this.camFrom);
@@ -65,6 +64,7 @@ export class Room3D {
 
     this.build();
     this.ok = true;
+    this.resize();
     window.addEventListener("resize", this._onResize);
     this.loop();
     return true;
@@ -340,8 +340,10 @@ export class Room3D {
 
   resize() {
     if (!this.ok || !this.el) return;
-    const w = this.el.clientWidth, h = Math.max(180, this.el.clientHeight);
+    const w = Math.max(1, this.el.clientWidth), h = Math.max(1, this.el.clientHeight);
     this.camera.aspect = w / h;
+    // 手機上房間是扁的一條：鏡頭拉近一點，人才不會變得很小
+    this.camera.fov = w / h > 1.8 ? Math.max(30, 42 * Math.sqrt(1.8 / (w / h))) : 42;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }

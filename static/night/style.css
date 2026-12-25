@@ -25,6 +25,7 @@
   --body: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC",
           "Microsoft JhengHei", sans-serif;
   --shell: min(720px, 100%);
+  --stage-h: clamp(104px, 22svh, 300px);   /* 房間：手機上留多一點給考卷 */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -102,10 +103,29 @@ body.playing .paper {
 
 .stage {
   position: relative; flex: 0 0 auto; z-index: 2;
-  height: 38svh; min-height: 190px; max-height: 340px;
+  height: var(--stage-h);
   background: #0b111c; overflow: hidden;
 }
 .stage canvas { display: block; width: 100%; height: 100%; }
+.paper, .report, .doc { overflow-wrap: anywhere; }   /* 再長的字也只會換行，不會衝出去 */
+
+/* 劇情模式：狀態、寫過的、選項排成一個畫面，只有中間那段自己捲。
+   螢幕真的太矮（或字放很大）時，整張考卷才會捲。 */
+.paper.story { display: flex; flex-direction: column; padding-bottom: 0; }
+.paper.story .vitals, .paper.story .now { flex: 0 0 auto; }
+.log {
+  flex: 1 1 0; min-height: 72px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain; scrollbar-width: none; outline-offset: -3px;
+  --a: 0px; --b: 0px;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--a), #000 calc(100% - var(--b)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--a), #000 calc(100% - var(--b)), transparent);
+}
+.log::-webkit-scrollbar { display: none; }
+/* 上下還有字就淡出，看得出可以滑 */
+.log.up { --a: 22px; }
+.log.down { --b: 26px; }
+.log .new { animation: written .4s ease-out; }
+@keyframes written { from { opacity: 0; transform: translateY(6px); } }
 .stage .fallback { position: absolute; inset: 0; }
 .stage.flash::after {
   content: ""; position: absolute; inset: 0; background: var(--red);
@@ -116,14 +136,17 @@ body.playing .paper {
 /* 狀態列：做成考卷最上面那行填空 */
 .statusbar {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  display: flex; align-items: baseline; gap: 14px;
+  display: flex; align-items: baseline; gap: 12px;
   padding: 10px 14px calc(10px + 14px);
-  font-size: .82rem; color: #e9e4d8;
+  font-size: .82rem; color: #e9e4d8; white-space: nowrap;
   background: linear-gradient(#0b111ce0, #0b111c00);
   text-shadow: 0 1px 3px #0b111c;
 }
 .statusbar .clock { font-family: var(--hand); font-size: 1.5rem; line-height: 1; letter-spacing: .02em; }
-.statusbar .wx { opacity: .85; }
+.statusbar .clock, .statusbar .right { flex: none; }
+.statusbar .wx { opacity: .85; min-width: 0; display: flex; gap: .7em; }
+.statusbar .wx .nm { overflow: hidden; text-overflow: ellipsis; }
+.statusbar .wx .gap { flex: none; }
 .statusbar .right { margin-left: auto; display: flex; gap: 12px; align-items: baseline; }
 .statusbar button { color: inherit; opacity: .72; font-size: .82rem; border-bottom: 1px solid currentColor; }
 .statusbar button:hover { opacity: 1; }
@@ -140,72 +163,78 @@ body.playing .paper {
 }
 .paper-head {
   display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
-  padding: 14px 18px 10px; border-bottom: 2px solid var(--pencil);
+  padding: 8px 18px 6px; border-bottom: 1px solid var(--rule);
   font-size: .78rem; color: var(--pencil-soft);
 }
 .paper-head .name { font-family: var(--hand); font-size: 1.05rem; color: var(--pencil); letter-spacing: .04em; }
 .paper-head .blank { border-bottom: 1px solid var(--rule); min-width: 3.2em; display: inline-block; }
-.paper-head .right { margin-left: auto; }
 
 /* 數值：四個小格子 */
 .vitals { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--rule); }
-.vital { padding: 9px 6px 8px; text-align: center; border-right: 1px solid var(--rule); }
+.vital {
+  padding: 5px 4px 6px; border-right: 1px solid var(--rule); min-width: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .4em;
+}
 .vital:last-child { border-right: 0; }
-.vital .v { font-family: var(--hand); font-size: 1.32rem; line-height: 1.1; display: block; }
-.vital .k { display: block; font-size: .7rem; color: var(--pencil-soft); letter-spacing: .08em; }
+.vital .v { font-family: var(--hand); font-size: 1.2rem; line-height: 1.15; white-space: nowrap; }
+.vital .v small { font-size: .65em; }
+.vital .k { order: -1; font-size: .72rem; color: var(--pencil-soft); white-space: nowrap; }
 /* span 預設是 inline，不設 block 的話 height 不會生效，條會整塊畫下去 */
-.vital .bar { display: block; height: 3px; background: var(--rule); margin-top: 5px; }
+.vital .bar { display: block; flex: 0 0 100%; height: 3px; background: var(--rule); margin-top: 4px; }
 .vital .bar i { display: block; height: 3px; background: var(--pencil); transition: width .5s; }
 .vital.warn .v { color: var(--red); }
 .vital.warn .bar i { background: var(--red); }
 
-/* 天氣預報：13 格 */
-.forecast-wrap { position: relative; }
-/* 右緣漸層：提示還可以往右滑，不然最後一格看起來像被切壞 */
-.forecast-wrap::after {
-  content: ""; position: absolute; top: 0; right: 0; bottom: 1px; width: 26px;
-  pointer-events: none;
-  background: linear-gradient(to right, rgba(246, 243, 233, 0), var(--paper));
+/* 天氣預報：貼在房間下緣的一條，從現在這個小時開始 */
+.forecast {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  display: flex; overflow-x: auto; scrollbar-width: none;
+  padding-top: 14px; color: #e9e4d8; font-size: .74rem; line-height: 1.9; white-space: nowrap;
+  background: linear-gradient(#0b111c00, #0b111cd9 55%);
+  text-shadow: 0 1px 3px #0b111c;
 }
-.forecast { display: flex; overflow-x: auto; border-bottom: 1px solid var(--rule); scrollbar-width: none; }
 .forecast::-webkit-scrollbar { display: none; }
-.forecast .f {
-  flex: 0 0 auto; width: 3.6rem; padding: 7px 0 8px; text-align: center;
-  border-right: 1px solid var(--rule); font-size: .72rem; color: var(--pencil-soft);
-}
-.forecast .f:last-child { border-right: 0; }
-.forecast .f .h { display: block; }
-.forecast .f .t, .forecast .f .r { display: block; }
-.forecast .f .t { display: block; font-family: var(--hand); font-size: 1rem; color: var(--pencil); }
-.forecast .f.now { background: rgba(216, 54, 42, .07); }
-.forecast .f.now .h { color: var(--red); }
-.forecast .f.exam { box-shadow: inset 0 -3px 0 var(--red); }
-.forecast .f .r { display: block; font-size: .66rem; opacity: .75; }
+.forecast .f { flex: 0 0 auto; padding: 0 11px; display: flex; gap: .4em; align-items: baseline; }
+.forecast .f + .f { border-left: 1px solid rgba(233, 228, 216, .16); }
+.forecast .h { opacity: .72; }
+.forecast .t { font-family: var(--hand); font-size: .95rem; line-height: 1; }
+.forecast .r { color: #a9c6e8; }
+.forecast .now .h { opacity: 1; color: var(--lamp); }
+.forecast .x { color: #ff9d92; }
 
-/* 題目：每個決定都是一題 */
-.sheet { padding: 4px 18px 0; }
-.q {
-  display: grid; grid-template-columns: 2.9em 1fr; gap: 0 2px;
-  padding: 11px 0 12px; border-bottom: 1px dashed var(--rule);
-  position: relative;
-}
+/* 寫過的題目：題號、代號、做了什麼接著排，敘述換行寫在下面。
+   題號不可以放進固定寬度的欄位——「二十一、(D)」比「一、」長很多，會蓋到後面的字。 */
+.sheet { padding: 4px 18px 6px; }
+.sheet.flat { padding-left: 0; padding-right: 0; }
+.q { padding: 8px 0 9px; border-bottom: 1px dashed var(--rule); line-height: 1.6; }
+.sheet > :last-child { border-bottom: 0; }
 .q .no { font-family: var(--hand); font-size: 1.02rem; color: var(--pencil-soft); white-space: nowrap; }
-.q .ans {
-  font-family: var(--hand); color: var(--blue); font-size: 1.05rem;
-}
-.q .ask { font-weight: 600; color: var(--pencil); }
+.q .no + .what { margin-left: .3em; }
+.q .ans { font-family: var(--hand); color: var(--blue); font-size: 1.05rem; }
 .q .what { color: var(--pencil); }
-.q .said { color: var(--pencil-soft); font-size: .92rem; margin-top: 3px; }
+.q .said { display: block; color: var(--pencil-soft); font-size: .92rem; }
 .q .said.bad { color: #9c4b3f; }
 .q .said.good { color: #3e6b4f; }
+
+/* 批改過的：題號、內容、紅筆分數各站一欄，誰變長都不會壓到別人 */
+.q.graded { display: flex; align-items: baseline; gap: 4px 6px; }
+.q.graded .no { flex: 0 0 auto; }
+.q.graded .body { flex: 1 1 0; min-width: 0; }
+.q.graded .said { display: inline; margin-left: .5em; }
 .q .mark {
-  position: absolute; right: 0; top: 9px;
-  font-family: var(--hand); color: var(--red); font-size: 1.05rem;
+  flex: 0 0 auto; margin-right: 5px; font-family: var(--hand); color: var(--red); font-size: 1.05rem;
   opacity: 0; transform: rotate(-7deg) scale(.86);
 }
 .q.graded .mark { animation: ink .45s cubic-bezier(.3, 1.4, .5, 1) forwards; }
-.q .mark.luck { color: var(--pencil-soft); font-size: .8rem; transform: rotate(-7deg) scale(1); }
+.q .mark.luck { color: var(--pencil-soft); font-size: .8rem; }
 @keyframes ink { to { opacity: 1; transform: rotate(-7deg) scale(1); } }
+
+.fold { margin-top: 12px; }
+.fold summary {
+  cursor: pointer; padding: 11px 14px; border: 1px solid var(--rule); border-radius: 2px;
+  font-size: .92rem; color: var(--pencil);
+}
+.fold summary:hover, .fold[open] summary { border-color: var(--pencil); }
 
 /* 考完一科：卷面上畫一條線 */
 .exam-line {
@@ -217,22 +246,31 @@ body.playing .paper {
 
 /* 事件：寫在邊上的字條 */
 .note-card {
-  margin: 10px 0 12px; padding: 10px 13px;
+  margin: 8px 0; padding: 7px 12px 8px; line-height: 1.6;
   border-left: 3px solid var(--red); background: rgba(216, 54, 42, .055);
   font-size: .95rem; color: var(--pencil);
 }
 .note-card.good { border-left-color: #3e6b4f; background: rgba(62, 107, 79, .06); }
-.note-card .tagline { display: block; font-size: .7rem; letter-spacing: .1em; color: var(--pencil-soft); margin-bottom: 1px; }
+.note-card .tagline { font-size: .76rem; letter-spacing: .04em; color: var(--pencil-soft); margin-right: .7em; }
+.note-card .said { display: block; font-size: .84rem; color: var(--pencil-soft); }
 
 /* 現在這一題：選項 */
 .now { padding: 14px 18px 6px; }
+.story .now {
+  padding: 6px 18px calc(8px + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--pencil);
+}
+.ask-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; margin-bottom: 5px; }
+.now .ask-row .ask { margin: 0; font-size: 1.12rem; line-height: 1.35; }
+.ask-row .read { font-size: .78rem; color: var(--pencil-soft); }
 .now .ask {
   font-family: var(--hand); font-size: 1.22rem; color: var(--pencil);
   margin: 0 0 10px; letter-spacing: .02em;
 }
 .choices { display: grid; gap: 7px; }
 .choice {
-  display: grid; grid-template-columns: 2.1em 1fr auto; align-items: baseline;
+  touch-action: manipulation;
+  display: grid; grid-template-columns: 2.1em minmax(0, 1fr) auto; align-items: baseline;
   width: 100%; text-align: left; padding: 12px 12px 12px 4px;
   border: 1px solid var(--rule); border-radius: 2px; background: rgba(255, 255, 255, .55);
   transition: border-color .15s, background .15s, transform .12s;
@@ -243,6 +281,23 @@ body.playing .paper {
 .choice .lb { color: var(--pencil); }
 .choice .lb em { display: block; font-style: normal; font-size: .8rem; color: var(--pencil-soft); }
 .choice .mn { font-size: .76rem; color: var(--pencil-soft); white-space: nowrap; padding-left: 8px; }
+
+/* 選項的緊湊版：一列 6 欄（誰佔幾欄看 look.js 的 choiceSpans），十二個選項也不用滑 */
+.compact { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.compact .choice {
+  grid-column: span 6; padding: 4px 9px 5px; min-height: 44px; line-height: 1.3;
+  grid-template-columns: auto minmax(0, 1fr); gap: 0 .35em; align-content: center;
+}
+.compact .choice.w2 { grid-column: span 2; }
+.compact .choice.w3 { grid-column: span 3; }
+.compact .choice.w4 { grid-column: span 4; }
+.compact .ltr { font-size: 1rem; }
+.compact .lb { font-size: .95rem; }
+.compact .mn { grid-column: 1 / -1; padding: 0; white-space: normal; font-size: .74rem; }
+/* 整列的那種（去睡、考場門口）寬得很，時間放右邊 */
+.compact .choice.w6 { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 42px; }
+.compact .w6 .mn { grid-column: auto; padding-left: 8px; }
+.compact .mn b { font-weight: 400; color: var(--pencil); opacity: .8; }
 .choice[disabled] { opacity: .45; }
 
 .subnav { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 18px 4px; font-size: .8rem; }
@@ -323,8 +378,8 @@ body.playing .paper {
 .hide { display: none !important; }
 
 @media (min-width: 680px) {
-  .stage { height: 46svh; max-height: 420px; }
-  .sheet, .now, .paper-head, .sec, .btn-row { padding-left: 26px; padding-right: 26px; }
+  :root { --stage-h: clamp(150px, 38svh, 420px); }
+  .sheet:not(.flat), .now, .story .now, .paper-head, .sec, .btn-row { padding-left: 26px; padding-right: 26px; }
   .grades th, .grades td { padding-left: 26px; padding-right: 26px; }
 }
 
@@ -337,6 +392,24 @@ body.playing .paper {
       #17120d;
   }
   #app { box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 28px 70px rgba(0, 0, 0, .55); }
+}
+
+/* 最窄的手機：邊界讓給字 */
+@media (max-width: 350px) {
+  .sheet:not(.flat), .story .now, .paper-head { padding-left: 12px; padding-right: 12px; }
+  .compact .choice { padding-left: 6px; padding-right: 5px; }
+  .compact .lb { font-size: .88rem; }
+}
+
+/* 手機橫著拿：房間在左、考卷在右 */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.playing #app { width: 100%; flex-direction: row; }
+  body.playing .stage { width: 32%; height: 100%; }
+  body.playing .paper { box-shadow: none; }
+  .log { min-height: 56px; }
+  .compact .choice, .compact .choice.w6 { grid-template-columns: auto auto minmax(0, 1fr); align-items: center; min-height: 38px; }
+  .compact .mn, .compact .w6 .mn { grid-column: auto; padding-left: 4px; text-align: right; }
+  .statusbar .wx { display: none; }      /* 下面那條預報就有溫度 */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -362,6 +435,12 @@ body.playing .paper {
 .next-card span { display: block; color: var(--pencil-soft); font-size: .9rem; margin-top: 3px; }
 
 .choice.act .ltr { font-size: 1.2rem; }
+.acts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.acts .choice { grid-template-columns: 2.1em minmax(0, 1fr); padding: 9px 8px 9px 4px; line-height: 1.45; }
+
+/* 狀態和分頁留在上面，下面再長也切得到 */
+.pinned { position: sticky; top: 0; z-index: 2; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.pinned .subnav { padding: 9px 18px; }
 .choice.right { border-color: #3e6b4f; background: rgba(62, 107, 79, .09); }
 .choice.wrong { border-color: var(--red); background: rgba(216, 54, 42, .07); }
 .choice[disabled] { opacity: 1; }

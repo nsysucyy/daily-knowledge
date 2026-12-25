@@ -3,9 +3,9 @@
 //
 // 分開的用意：同一個晚上可以用不同的玩法重來比較（成績單的「別種過法」）。
 
-import { makeR, draw, chance, range, int, pick, gauss, shuffle } from "./rng.js";
-import { REAL, nightly, TYPHOON_RULE } from "./world.js";
-import { schedule, byId } from "./events.js";
+import { makeR, draw, chance, range, int, pick, gauss, shuffle } from "./rng.js?v=3";
+import { REAL, nightly, TYPHOON_RULE } from "./world.js?v=3";
+import { schedule, byId } from "./events.js?v=3";
 
 export const HOURS = Array.from({ length: 13 }, (_, i) => 21 + i);   // 21:00 → 隔天 9:00
 export const EXAM_TIMES = [9, 13, 18];

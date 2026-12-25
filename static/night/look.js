@@ -124,3 +124,30 @@ const EFFECTS = {
 export function effectFor(eventId) {
   return EFFECTS[eventId] ? { ...EFFECTS[eventId] } : {};
 }
+
+/* ---------- 考卷的版面 ---------- */
+
+/** 題號：1 → 一、21 → 二十一（到九十九，一個晚上用不完） */
+export function cn(n) {
+  const D = "一二三四五六七八九";
+  if (n > 99) return String(n);
+  const t = Math.floor(n / 10), o = n % 10;
+  return (t > 1 ? D[t - 1] : "") + (t ? "十" : "") + (o ? D[o - 1] : "");
+}
+
+/**
+ * 選項怎麼排，才能一個畫面看完：一列 6 欄。
+ * 讀書的兩個各佔半列，其他一列三個，最後一列補滿不留洞。
+ * 選項很少的時候（考場門口）字比較長，一列一個。
+ * @returns {number[]} 每個選項佔幾欄
+ */
+export function choiceSpans(ids) {
+  if (ids.length <= 4) return ids.map(() => 6);
+  const out = ids.map(id => (id === "study" || id === "study_hard" ? 3 : 2));
+  const last = out.length - 1;
+  const rem = (6 - out.reduce((a, b) => a + b, 0) % 6) % 6;
+  // 剩兩格：兩個小的各分一半。「去睡」的字比較長，整格給它
+  if (rem === 2 && ids[last] !== "sleep_alarm") { out[last - 1]++; out[last]++; }
+  else out[last] += rem;
+  return out;
+}

@@ -1,16 +1,25 @@
 // 劇情模式的畫面。上半是房間，下半是一張考卷。
 // 這個檔只管「畫」與「接按鈕」，規則一律在 engine.js。
 
-import * as E from "./engine.js";
-import * as B from "./body.js";
-import * as L from "./learn.js";
-import { poseFor, effectFor, windowColor } from "./look.js";
-import { Room2D, hasWebGL } from "./room2d.js";
+import * as E from "./engine.js?v=3";
+import * as B from "./body.js?v=3";
+import * as L from "./learn.js?v=3";
+import { poseFor, effectFor, windowColor, cn, choiceSpans } from "./look.js?v=3";
+import { Room2D, hasWebGL } from "./room2d.js?v=3";
 
 const LETTERS = "ABCDEFGHJKLM";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const CN = "一二三四五六七八九十";
-const cn = n => n <= 10 ? CN[n - 1] : n <= 20 ? "十" + (n === 20 ? "" : CN[n - 11]) : String(n);
+const dur = m => m >= 60 ? (m / 60).toFixed(1).replace(/\.0$/, "") + " 小時" : m + " 分";
+
+// 引擎做完不會寫敘述的選項
+const SILENT = new Set(["window", "help"]);
+
+// 三個一列的小格子放不下全名，畫面上用短的（考卷上記的、朗讀的還是全名）
+const SHORT = {
+  switch: "換一科", eat: "吃東西", buy_drink: "買飲料", water: "喝水",
+  window: "看窗外", help: "幫室友", nap: "瞇一下",
+};
+const SHORT_HINT = { "連讀兩小時不休息": "中間不休息", "手已經在抖了": "手在抖了", "已經滑過好幾次了": "滑太多次" };
 
 export class StoryUI {
   constructor(host, { onExit } = {}) {
@@ -42,12 +51,15 @@ export class StoryUI {
             <button id="st-quit" type="button">離開</button>
           </span>
         </div>
+        <div class="forecast" id="forecast"></div>
       </div>
-      <div class="paper" id="paper"></div>`;
+      <div class="paper story" id="paper"></div>`;
     this.stage = this.host.querySelector("#stage");
     this.paper = this.host.querySelector("#paper");
     this.host.querySelector("#st-quit").onclick = () => this.onExit?.();
     this.host.querySelector("#st-music").onclick = () => this.cycleMusic();
+    this.newFrom = 0;
+    this.logTop = 0;
   }
 
   async mountRoom() {
@@ -57,7 +69,7 @@ export class StoryUI {
     this.syncRoom();
     if (!hasWebGL()) return;
     try {
-      const { Room3D } = await import("./scene3d.js?v=2");
+      const { Room3D } = await import("./scene3d.js?v=3");
       const r3 = new Room3D();
       if (r3.mount(this.stage)) {
         this.room.dispose();
@@ -103,27 +115,51 @@ export class StoryUI {
 
     this.host.querySelector("#st-clock").textContent = E.clockLabel(g.clock);
     const f = this.forecastNow();
-    this.host.querySelector("#st-wx").textContent = f
-      ? `${g.fate.weather.label}　${f.tempShown.toFixed(1)}°` : "";
+    this.host.querySelector("#st-wx").innerHTML = f
+      ? `<span class="nm">${esc(g.fate.weather.label)}</span><span class="gap">${f.tempShown.toFixed(1)}°</span>` : "";
     this.host.querySelector("#st-music").textContent =
       "音樂：" + { none: "關", lyrics: "有歌詞", instrumental: "純音樂" }[g.music];
 
+    this.renderForecast();
+
+    // 一個畫面放得完：狀態在上、選項釘在下，中間寫過的自己捲。
     this.paper.innerHTML = `
-      ${this.headHTML()}
       ${this.vitalsHTML(alert, pv)}
-      ${this.forecastHTML()}
-      <div class="sheet" id="sheet">${this.sheetHTML()}</div>
+      <div class="log" id="log" tabindex="0" role="log" aria-label="今晚寫過的題目">
+        ${this.headHTML()}
+        <div class="sheet" id="sheet">${this.sheetHTML()}</div>
+      </div>
       <div class="now" id="now">${this.nowHTML(pv)}</div>`;
 
     this.paper.querySelectorAll("[data-pick]").forEach(b => {
       b.onclick = () => this.pick(b.dataset.pick);
     });
     this.syncRoom();
-    const last = this.paper.querySelector("#sheet .q:last-of-type");
-    if (this.scrollNext && last) {
-      last.scrollIntoView({ behavior: "smooth", block: "center" });
+    this.showLatest();
+  }
+
+  /** 寫過的那一段停在「剛剛發生的事」，不用自己滑下去找。 */
+  showLatest() {
+    const log = this.paper.querySelector("#log");
+    const edge = () => {
+      this.logTop = log.scrollTop;
+      log.classList.toggle("up", log.scrollTop > 4);
+      log.classList.toggle("down", log.scrollTop + log.clientHeight < log.scrollHeight - 4);
+    };
+    log.onscroll = edge;
+    log.scrollTop = this.logTop;                 // 先回到剛才看的地方，再滑到新的
+    if (this.scrollNext) {
       this.scrollNext = false;
+      const first = log.querySelector(".new");
+      const end = log.scrollHeight - log.clientHeight;
+      // 新的內容比較長就從它的開頭看起
+      const top = first
+        ? Math.min(end, first.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 6)
+        : end;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      log.scrollTo({ top, behavior: still ? "auto" : "smooth" });
     }
+    edge();
   }
 
   headHTML() {
@@ -132,7 +168,6 @@ export class StoryUI {
     return `<div class="paper-head">
       <span class="name">今晚的考卷</span>
       <span>科目：<b>${esc(names)}</b></span>
-      <span class="right">共 ${g.subjects.length} 科</span>
     </div>`;
   }
 
@@ -149,20 +184,30 @@ export class StoryUI {
     </div>`;
   }
 
+  /** 天氣預報：窗外的事，貼在房間那一塊的下緣 */
+  renderForecast() {
+    const box = this.host.querySelector("#forecast");
+    if (!box) return;
+    box.innerHTML = this.forecastHTML();
+    const now = box.querySelector(".now");
+    if (now) box.scrollLeft = now.offsetLeft;     // 從現在這個小時開始看
+  }
+
   forecastHTML() {
     const g = this.g;
     const nowH = Math.floor(g.clock);
     const examHours = g.subjects.map(s => s.at + 24);
-    return `<div class="forecast-wrap"><div class="forecast">${g.fate.forecast.map(f => {
+    return g.fate.forecast.map(f => {
       const isNow = f.hour === nowH;
       const isExam = examHours.includes(f.hour);
       const rain = f.rainShown >= 0.6 ? "大雨" : f.rainShown >= 0.3 ? "雨" : f.rainShown >= 0.1 ? "飄雨" : "";
       return `<div class="f${isNow ? " now" : ""}${isExam ? " exam" : ""}">
         <span class="h">${String(f.hour % 24).padStart(2, "0")}時</span>
         <span class="t">${f.tempShown.toFixed(0)}°</span>
-        <span class="r">${rain || (isExam ? "考試" : "—")}</span>
+        ${rain ? `<span class="r">${rain}</span>` : ""}
+        ${isExam ? `<span class="x">考試</span>` : ""}
       </div>`;
-    }).join("")}</div></div>`;
+    }).join("");
   }
 
   /** 已經做過的決定，一題一題寫在考卷上 */
@@ -170,35 +215,37 @@ export class StoryUI {
     const g = this.g;
     const out = [];
     let qn = 0;
-    for (const line of g.log) {
+    g.log.forEach((line, i) => {
+      const fresh = i >= this.newFrom ? " new" : "";      // 剛剛這一步新增的
       if (line.kind === "start") {
-        out.push(`<div class="note-card"><span class="tagline">今晚</span>${esc(line.text)}</div>`);
-        continue;
+        out.push(`<div class="note-card${fresh}"><span class="tagline">今晚</span>${esc(line.text)}
+          <span class="said">「進度」只是讀到哪裡。<span class="red">真正記住多少，要到考場才知道。</span></span></div>`);
+        return;
       }
       if (line.ev) {
-        out.push(`<div class="note-card${line.kind === "good" ? " good" : ""}">
-          <span class="tagline">${E.clockLabel(line.t)}　突然</span>${esc(line.text)}</div>`);
-        continue;
+        // 時間已經寫在前面的標籤，內文開頭那個就不重複
+        out.push(`<div class="note-card${line.kind === "good" ? " good" : ""}${fresh}">
+          <span class="tagline">${E.clockLabel(line.t)}　突然</span>${esc(line.text.replace(/^\d\d:\d\d　/, ""))}</div>`);
+        return;
       }
       if (line.pick) {
         qn++;
-        out.push(`<div class="q" data-i="${qn}">
+        out.push(`<div class="q${fresh}" data-i="${qn}">
           <span class="no">${cn(qn)}、<span class="ans">(${line.letter || "　"})</span></span>
-          <span><span class="what">${esc(line.pick)}</span>
-          <span class="said">${esc(line.text)}</span></span>
-          <span class="mark"></span>
+          <span class="what">${esc(line.pick)}</span>
+          ${line.text ? `<span class="said">${esc(line.text)}</span>` : ""}
         </div>`);
-        continue;
+        return;
       }
       if (line.kind === "exam") {
-        out.push(`<div class="exam-line"><b>${esc(line.text)}</b></div>`);
-        continue;
+        out.push(`<div class="exam-line${fresh}"><b>${esc(line.text)}</b></div>`);
+        return;
       }
       // 其他敘述
-      out.push(`<div class="q"><span class="no"></span><span>
+      out.push(`<div class="q${fresh}">
         <span class="said ${line.kind === "bad" ? "bad" : line.kind === "good" ? "good" : ""}">${esc(line.text)}</span>
-      </span></div>`);
-    }
+      </div>`);
+    });
     return out.join("");
   }
 
@@ -208,29 +255,37 @@ export class StoryUI {
     const opts = E.options(g);
     const at = E.nextExamAt(g);
     const examing = at != null && g.clock >= at - 0.3;
-    const s = g.subjects[g.focusIdx] || g.subjects[0];
     const ask = examing
       ? `${E.clockLabel(at)} 的考試到了。`
       : g.clock >= 30 ? "天亮了。你要做什麼？" : "你要做什麼？";
-    const hintLine = pv && !examing
-      ? `<p class="muted" style="font-size:.84rem;margin:-4px 0 10px">
-          正在讀「${esc(s?.name ?? "")}」：第 ${pv.chapter}／${pv.chapters} 章，
-          已讀 ${Math.round(pv.minutes)} 分鐘${pv.stuckMin > 0 ? `，卡住 ${Math.round(pv.stuckMin)} 分鐘` : ""}。
-          <span class="red">真正記住多少，要到考場才知道。</span></p>`
-      : "";
-    return `<p class="ask">${cn(g.picks.length + 1)}、${esc(ask)}</p>
-      ${hintLine}
-      <div class="choices">${opts.map((o, i) => `
-        <button class="choice" type="button" data-pick="${esc(o.id)}">
+    const read = pv && !examing
+      ? `已讀 ${Math.round(pv.minutes)} 分${pv.stuckMin > 0 ? `，卡住 ${Math.round(pv.stuckMin)} 分` : ""}` : "";
+    const spans = choiceSpans(opts.map(o => o.id));
+
+    return `<div class="ask-row"><p class="ask">${cn(g.picks.length + 1)}、${esc(ask)}</p>
+        <span class="read">${read}</span></div>
+      <div class="choices compact">${opts.map((o, i) => {
+        const w = spans[i];
+        const label = w < 3 && SHORT[o.id] ? SHORT[o.id]
+          : o.id === "study_hard" && o.label.length > 8 ? "硬讀這一科"      // 科目名稱左邊那格就有
+          : w < 3 && o.id === "sleep_alarm" ? o.label.replace("去睡，鬧鐘設", "睡到") : o.label;
+        const side = o.id === "study" && pv ? `讀到 ${pv.chapter}／${pv.chapters} 章`
+          : w < 3 && o.id === "buy_drink" ? "49 元"
+          : w < 3 && o.id === "water" ? "伸展" : SHORT_HINT[o.hint] || o.hint;
+        return `<button class="choice w${w}" type="button" data-pick="${esc(o.id)}"
+            aria-label="${esc(`${LETTERS[i] || ""}，${o.label}，${dur(o.minutes)}${side ? `，${side}` : ""}`)}">
           <span class="ltr">(${LETTERS[i] || "?"})</span>
-          <span class="lb">${esc(o.label)}${o.hint ? `<em>${esc(o.hint)}</em>` : ""}</span>
-          <span class="mn">${o.minutes >= 60 ? (o.minutes / 60).toFixed(1).replace(/\.0$/, "") + " 小時" : o.minutes + " 分"}</span>
-        </button>`).join("")}</div>`;
+          <span class="lb">${esc(label)}</span>
+          <span class="mn"><b>${dur(o.minutes)}</b>${side ? ` ${esc(side)}` : ""}</span>
+        </button>`;
+      }).join("")}</div>`;
   }
 
   /* ---------- 操作 ---------- */
   pick(id) {
-    if (this.busy) return;
+    // 選項釘在同一個位置，手指連點兩下會多選一題：剛換題的瞬間不收
+    if (this.busy || performance.now() < (this.lockUntil ?? 0)) return;
+    this.lockUntil = performance.now() + 350;
     const g = this.g;
     const opts = E.options(g);
     const idx = opts.findIndex(o => o.id === id);
@@ -243,9 +298,11 @@ export class StoryUI {
     E.choose(g, id);
 
     // 把這次的選擇標進紀錄裡（engine 只記敘述，畫面要知道是第幾個選項）
-    for (let i = before; i < g.log.length; i++) {
-      if (!g.log[i].ev && !g.log[i].pick) { g.log[i].pick = opt.label; g.log[i].letter = LETTERS[idx]; break; }
-    }
+    const said = SILENT.has(id) ? null : g.log.slice(before).find(l => !l.ev && !l.pick);
+    if (said) { said.pick = opt.label; said.letter = LETTERS[idx]; }
+    // 沒有敘述的事一樣要寫在考卷上，不然像沒按到
+    else g.log.splice(before, 0, { t: g.clock, text: "", kind: "note", pick: opt.label, letter: LETTERS[idx] });
+    this.newFrom = before;
 
     // 事件的畫面特效
     for (const ev of g.eventsFired.slice(firedBefore)) {
@@ -325,13 +382,19 @@ export class StoryUI {
       </tr>`).join("")}
     </table>` : `<p class="sec muted">沒有任何一科有成績。</p>`;
 
-    const marks = R.decisions.map((d, i) => `<div class="q graded" style="animation-delay:${i * 70}ms">
-      <span class="no">${cn(i + 1)}、</span>
-      <span><span class="what">${esc(d.at)}　${esc(d.label)}</span>
+    const mark = (d, k) => `<div class="q graded">
+      <span class="no">${cn(d.i + 1)}、</span>
+      <span class="body"><span class="what">${esc(d.at)}　${esc(d.label)}</span>
       <span class="said">當下 SAN ${d.san}</span></span>
-      <span class="mark${d.luck ? " luck" : ""}" style="animation-delay:${i * 70}ms"
+      <span class="mark${d.luck ? " luck" : ""}" style="animation-delay:${k * 70}ms"
         >${d.luck ? "運氣" : (d.delta > 0 ? "+" : "") + d.delta}</span>
-    </div>`).join("");
+    </div>`;
+    // 一個晚上二十幾題，全列出來要滑很久：先看影響最大的，其他收起來
+    const TOP = 5;
+    const top = R.decisions.length <= TOP + 2 ? R.decisions
+      : R.decisions.slice().sort((a, b) => a.luck - b.luck || Math.abs(b.delta) - Math.abs(a.delta))
+        .slice(0, TOP).sort((a, b) => a.i - b.i);
+    const folded = top.length < R.decisions.length;
 
     const alt = `<div class="alt">${R.alternatives.map(a => `
       <div><div class="nm">${esc(a.name)}</div><div class="sc">${a.died ? "—" : a.avg}</div>
@@ -382,7 +445,10 @@ export class StoryUI {
         <p class="muted" style="font-size:.86rem">每一題右邊的數字，是「做了這件事」跟「不做這件事」之後，
         同一個命運各跑九次、往下走到底的平均分差。
         差距贏不過它自己的誤差就寫「運氣」——那一步你做什麼都差不多。</p>
-        <div class="sheet" style="padding-left:0;padding-right:0">${marks}</div>
+        ${folded ? `<p class="muted" style="font-size:.86rem">影響最大的 ${top.length} 題：</p>` : ""}
+        <div class="sheet flat">${top.map(mark).join("")}</div>
+        ${folded ? `<details class="fold"><summary>看全部 ${R.decisions.length} 題</summary>
+          <div class="sheet flat">${R.decisions.map((d, k) => mark(d, Math.min(k, 8))).join("")}</div></details>` : ""}
       </div>
 
       <div class="sec">

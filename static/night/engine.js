@@ -3,12 +3,12 @@
 // 時間用「21 點起算的小時」：21 = 當天 21:00，24 = 午夜，33 = 隔天 9:00。
 // 存檔 = 種子 + 按過的選項代號，重播就能完全還原。
 
-import { makeR, draw, chance, range, clamp } from "./rng.js";
-import * as B from "./body.js";
-import * as L from "./learn.js";
-import { rollFate } from "./fate.js";
-import { byId as eventCard } from "./events.js";
-import { pGame } from "./world.js";
+import { makeR, draw, chance, range, clamp } from "./rng.js?v=3";
+import * as B from "./body.js?v=3";
+import * as L from "./learn.js?v=3";
+import { rollFate } from "./fate.js?v=3";
+import { byId as eventCard } from "./events.js?v=3";
+import { pGame } from "./world.js?v=3";
 
 export const START = 21;
 const EXAM_MIN = 100;                 // 一場考試幾分鐘
@@ -46,7 +46,7 @@ export function newGame({ seed, sim = false, drama = 1 } = {}) {
     focusIdx: 0,
     report: null,
   };
-  say(g, `21:00　明天要考 ${g.subjects.length} 科。桌上是攤開的課本，窗外在下${fate.weather.label === "雨" ? "雨" : "著夜色"}。`, "start");
+  say(g, `21:00　明天要考 ${g.subjects.length} 科。桌上是攤開的課本，窗外${fate.weather.label === "雨" ? "在下雨" : "已經全黑了"}。`, "start");
   return g;
 }
 
