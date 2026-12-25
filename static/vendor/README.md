@@ -34,5 +34,9 @@ pyftsubset iansui.ttf --text-file=iansui-subset-chars.txt --flavor=woff2 \
   --output-file=iansui-subset.woff2 --layout-features='' --no-hinting --desubroutinize
 ```
 
+手邊沒有完整的 ttf 時（2026-12-25 的做法）：npm 套件 `@fontsource/iansui`（同樣是 1.012 版、OFL 1.1）的
+`iansui-chinese-traditional-400-normal.woff2` 有常用字，但**沒有全形標點**，不能整個換掉。用 pyftsubset 只取出
+缺的字，再用 `fontTools.merge` 併進現有的子集，行高數值照舊檔。
+
 改完字型檔，`night.html` 和 `style.css` 的 `?v=` 要一起加一（Cloudflare 會把
 靜態檔在瀏覽器留 4 小時，不換版號使用者看到的還是舊的）。

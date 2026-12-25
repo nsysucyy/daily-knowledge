@@ -1,7 +1,7 @@
 // 沒有 WebGL（或 three.js 還在下載）時的房間：一張 SVG 剪影。
 // 介面跟 Room3D 一樣，畫面那邊可以互換。
 
-import { windowColor, lightPlan } from "./look.js?v=4";
+import { windowColor, lightPlan } from "./look.js?v=5";
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (n, a = {}) => {

@@ -3,7 +3,7 @@
 //
 // 時間一律用「21 點起算」的小時：21=今晚九點、33=明天九點、45=明天晚上九點。
 
-import * as B from "./body.js?v=4";
+import * as B from "./body.js?v=5";
 
 export const RULES = {
   idealSleepH: 6.5,          // 睡滿這麼多，睡過頭的機率與記憶固化才正常

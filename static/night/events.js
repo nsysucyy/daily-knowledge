@@ -10,18 +10,23 @@
 //   good     是好事嗎（只影響統計與顏色）
 //   window   [最早, 最晚]，用 21 起算的小時
 //   need     (g) => 條件，不符合就不抽
-//   apply    (g, ctx) => 效果
+//   world    (g) => 改到考試本身的事（延期、加考、範圍）。睡著、沒看到也一樣算數，
+//            這樣同一個種子每個人考的才是同一場，可以拿來比
+//   apply    (g, ctx) => 對你這個人的效果，醒著遇到才有
 //   then     [{ id, p, after }] 之後可能引出的事（after 是幾小時後）
 //   tag      分類，給畫面配色與音效用
 
-import { clamp, draw, chance, range, pick, shuffle } from "./rng.js?v=4";
-import * as B from "./body.js?v=4";
-import * as L from "./learn.js?v=4";
+import { clamp, draw, chance, range, pick, shuffle } from "./rng.js?v=5";
+import * as B from "./body.js?v=5";
+import * as L from "./learn.js?v=5";
 
 const san = (g, d) => { g.san = clamp(g.san + d); };
 // 花時間一律透過引擎給的 ctx.time：它不會讓事件把你推過考試時間
 const time = (g, h, c) => { g.lost = (g.lost ?? 0) + h; if (c?.time) c.time(h); else { g.clock += h; B.stayAwake(g.body, h, g.clock - h); } };
 const know = (g, d) => { for (const s of g.subjects) s.ch.forEach(c => { c.known = clamp(c.known + d, 0, 1); }); };
+
+// 教授改範圍只改原本排好的科目，臨時加考那科不算：每個人發現加考的時間不同，算進去就不公平
+const planned = g => g.subjects.filter(s => !s.extra);
 
 export const CARDS = [
   /* ---------- 家裡的人 ---------- */
@@ -114,10 +119,12 @@ export const CARDS = [
   /* ---------- 學校 ---------- */
   { id: "prof_mail_less", tag: "school", weight: 11, window: [21.5, 31], good: true,
     text: "教授凌晨寄信：考試範圍縮小到第三章以後。",
-    apply: (g, c) => { for (const s of g.subjects) { s.difficulty = Math.max(0, (s.difficulty ?? .5) - 0.18); } san(g, 18); } },
+    world: g => { for (const s of planned(g)) s.difficulty = Math.max(0, (s.difficulty ?? .5) - 0.18); },
+    apply: g => san(g, 18) },
   { id: "prof_mail_more", tag: "school", weight: 6, window: [21.5, 31],
     text: "教授凌晨寄信：補充教材請一併準備。附件 47 頁。",
-    apply: (g, c) => { for (const s of g.subjects) { s.difficulty = Math.min(1, (s.difficulty ?? .5) + 0.15); s.chapters += 1; s.ch.push({ known: 0.05, fresh: 0 }); } san(g, -16); } },
+    world: g => { for (const s of planned(g)) { s.difficulty = Math.min(1, (s.difficulty ?? .5) + 0.15); s.chapters += 1; s.ch.push({ known: 0.05, fresh: 0 }); } },
+    apply: g => san(g, -16) },
   { id: "wrong_chapter", tag: "school", weight: 7, window: [23, 31],
     text: "你發現範圍是第五到第九章。你讀的是第一到第四章。",
     apply: (g, c) => { const s = g.subjects[g.focusIdx % Math.max(1, g.subjects.length)]; if (s) s.ch.slice(0, Math.floor(s.chapters / 2)).forEach(c => { c.fresh *= 0.3; }); san(g, -20); },
@@ -137,10 +144,12 @@ export const CARDS = [
     apply: (g, c) => { san(g, -10); } },
   { id: "exam_tomorrow", tag: "school", weight: 7, window: [21, 26], good: true,
     text: "有人在群組問「考試是明天嗎」。全班才發現是後天。",
-    apply: (g, c) => { g.san = clamp(g.san + 35); g.postponeAll = true; } },
+    world: g => { if (!g.known.classOff) g.known.later = true; g.known.classOff = true; },
+    apply: g => san(g, 35) },
   { id: "extra_exam", tag: "school", weight: 6, window: [21, 30],
     text: "系辦公告：明天多加一科。沒有人記得這件事什麼時候決定的。",
-    apply: (g, c) => { g.wantExtra = true; san(g, -18); } },
+    world: g => { g.wantExtra = true; },
+    apply: g => san(g, -18) },
   { id: "classmate_ask", tag: "school", weight: 10, good: true, window: [22, 31],
     text: "完全沒講過話的同學敲你：「可以教我嗎」。你教了，而且講得很好。",
     apply: (g, c) => { time(g, 0.5, c); know(g, 0.05); san(g, 10); } },
@@ -173,7 +182,8 @@ export const CARDS = [
   { id: "typhoon_off", tag: "weather", weight: 7, window: [21.5, 28.5], good: true,
     need: g => g.fate.weather.typhoon,
     text: "市長宣布停班停課。你盯著那則通知看了三十秒才尖叫。",
-    apply: (g, c) => { g.known.classOff = true; san(g, 40); } },
+    world: g => { g.known.classOff = true; },
+    apply: g => san(g, 40) },
   { id: "cold_hands", tag: "weather", weight: 6, window: [23, 31],
     need: g => g.fate.weather.cold,
     text: "手指凍到按不動筆。你把兩隻手夾在大腿中間，像在孵蛋。",

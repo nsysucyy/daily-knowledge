@@ -1,9 +1,10 @@
 // 入口：開場、模式切換、說明頁。
 // 網址用 hash（#/story、#/exam、#/odds），重新整理不會掉。
 
-import { StoryUI } from "./ui.js?v=4";
-import { SOURCES, ROOT, SHRINK, DRAMA, EXAM_RULES, TYPHOON_RULE, CAFFEINE_RULE } from "./world.js?v=4";
-import { GRADE_TABLE, GRADE_SRC } from "./learn.js?v=4";
+import { StoryUI } from "./ui.js?v=5";
+import { parseStory } from "./share.js?v=5";
+import { SOURCES, ROOT, SHRINK, DRAMA, EXAM_RULES, TYPHOON_RULE, CAFFEINE_RULE } from "./world.js?v=5";
+import { GRADE_TABLE, GRADE_SRC } from "./learn.js?v=5";
 
 const app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -17,7 +18,7 @@ function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   document.body.classList.remove("playing");
   document.body.scrollTop = 0; window.scrollTo(0, 0);
-  if (h.startsWith("/story")) return story(new URLSearchParams(h.split("?")[1] || "").get("seed"));
+  if (h.startsWith("/story")) return story(parseStory(h));
   if (h.startsWith("/exam")) return realMode();
   if (h.startsWith("/odds")) return odds();
   return title();
@@ -64,18 +65,18 @@ function title() {
 
 /* ---------- 劇情模式 ---------- */
 let ui = null;
-function story(seed) {
+function story({ seed, vs }) {
   document.title = "今晚｜一個晚上一個奇蹟";
   app.innerHTML = "";
   ui = new StoryUI(app, { onExit: () => go("#/") });
-  ui.start(seed || undefined);
+  ui.start(seed, vs);
 }
 
 /* ---------- 真的要考（另一個檔） ---------- */
 async function realMode() {
   document.title = "今晚真的要考｜一個晚上一個奇蹟";
   app.innerHTML = `<div class="doc"><p class="muted">載入中…</p></div>`;
-  const { RealUI } = await import("./real.js?v=4");
+  const { RealUI } = await import("./real.js?v=5");
   new RealUI(app, { onExit: () => go("#/") }).start();
 }
 

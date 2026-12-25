@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "Iansui";
-  src: url("/static/vendor/iansui-subset.woff2?v=2") format("woff2");
+  src: url("/static/vendor/iansui-subset.woff2?v=3") format("woff2");
   font-display: swap;
   font-weight: 400;
 }
@@ -138,6 +138,18 @@ body.playing .paper {
 }
 @keyframes glow { 18% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes flash { 0%, 49% { opacity: 0 } 50%, 100% { opacity: .32 } }
+
+/* 開場的線索：浮在房間裡，看完就淡掉 */
+.whisper {
+  position: absolute; inset: 38px 0 26px; z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 0 16px; text-align: center; color: #f4efe2;
+  background: radial-gradient(60% 75% at 50% 50%, rgba(11, 17, 28, .82), rgba(11, 17, 28, 0));
+  text-shadow: 0 1px 6px #0b111c; animation: whisper 8s ease both;
+}
+.whisper b { font-family: var(--hand); font-weight: 400; font-size: 1.25rem; line-height: 1.4; color: var(--lamp); text-wrap: balance; }
+.whisper span { font-size: .84rem; }
+@keyframes whisper { 0% { opacity: 0 } 12%, 80% { opacity: 1 } 100% { opacity: 0 } }
 
 /* 狀態列：做成考卷最上面那行填空 */
 .statusbar {
@@ -362,6 +374,27 @@ body.playing .paper {
 .btn.pri { background: var(--pencil); color: var(--paper); }
 .btn.red { border-color: var(--red); color: var(--red); }
 
+.btn:disabled { opacity: .5; }
+a.btn { text-decoration: none; }
+.btn-row.share { padding-top: 18px; }
+.btn-row.share .btn { flex: 1 1 9em; text-align: center; }
+
+.versus { padding: 18px 0 0; }
+.versus h3 { padding: 0 18px; font-size: 1.5rem; font-weight: 400; line-height: 1.35; }
+.versus.win h3 { color: var(--red); }
+.versus th.n { text-align: right; }
+
+/* 成績單圖片 */
+.shot {
+  border: 0; padding: 14px; background: var(--paper); color: var(--pencil); border-radius: 3px;
+  width: min(440px, calc(100vw - 24px)); max-height: calc(100svh - 24px); overflow-y: auto;
+}
+.shot::backdrop { background: rgba(8, 12, 19, .82); }
+.shot img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100svh - 170px); margin: 0 auto; box-shadow: 0 2px 14px rgba(0, 0, 0, .28); -webkit-touch-callout: default; }
+.shot .btn-row { padding: 14px 0 0; }
+.shot .btn-row .btn { flex: 1; text-align: center; white-space: nowrap; }
+.shot p { margin: 8px 0 0; font-size: .8rem; text-align: center; }
+
 /* ========== 說明頁 ========== */
 .doc { background: var(--paper); min-height: 100svh; padding: 26px 18px calc(40px + env(safe-area-inset-bottom)); }
 .doc h2 { font-family: var(--hand); font-size: 1.7rem; margin: 0 0 4px; }
@@ -423,6 +456,7 @@ body.playing .paper {
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   .q.graded .mark { opacity: 1; transform: rotate(-7deg); }
+  .whisper { animation: none !important; }
 }
 
 /* ========== 真的要考 ========== */

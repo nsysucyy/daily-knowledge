@@ -48,7 +48,7 @@ function inspect() {
     }
     return out;
   };
-  const scope = [".sheet", ".paper-head", ".now", ".vitals", ".statusbar", ".forecast", ".report", ".doc", "#tabbody", ".subnav", ".title-screen"];
+  const scope = [".stage", ".shot", ".sheet", ".paper-head", ".now", ".vitals", ".statusbar", ".forecast", ".report", ".doc", "#tabbody", ".subnav", ".title-screen"];
   for (const sel of scope) for (const root of document.querySelectorAll(sel)) {
     const L = lines(root);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
@@ -61,7 +61,7 @@ function inspect() {
         bad.push(`${sel} 疊字 ${Math.round(x)}px：「${L[i].n.data.trim().slice(0, 12)}」×「${L[j].n.data.trim().slice(0, 12)}」`);
     }
   }
-  for (const e of document.querySelectorAll(".choice, .vital, .q, .note-card, .next-card, .btn, .fold summary"))
+  for (const e of document.querySelectorAll(".choice, .vital, .q, .note-card, .next-card, .btn, .fold summary, .whisper"))
     if (seen(e) && e.scrollWidth > e.clientWidth + 1) bad.push(`被切掉：${e.className}「${e.textContent.trim().slice(0, 14)}」`);
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.push("整頁可以左右滑");
 
@@ -96,8 +96,9 @@ async function run(browser, s) {
   const look = async (where) => { const r = await page.evaluate(inspect); r.bad.forEach(b => errs.add(`${where}：${b}`)); return r; };
 
   await page.goto(BASE + "/"); await page.waitForSelector(".mode"); await look("開場"); await shot("title");
-  for (const seed of ["demo1", "long7"]) {
-    await page.goto(`${BASE}/#/story?seed=${seed}`); await page.waitForSelector(".choice");
+  // 第二局是從朋友的連結進來的：多了挑戰那句話和比分數的表
+  for (const [seed, vs] of [["demo1", ""], ["long7", "&vs=287-66-65-48"]]) {
+    await page.goto(`${BASE}/#/story?seed=${seed}${vs}`); await page.waitForSelector(".choice");
     await page.evaluate(() => document.fonts.load("16px Iansui", "題").catch(() => 0));
     for (let i = 0; i < 60 && !(await page.locator(".report").count()); i++) {
       const r = await look(`${seed} 第 ${i + 1} 題`);
@@ -106,6 +107,7 @@ async function run(browser, s) {
       if (r.lost) errs.add(`${seed} 第 ${i + 1} 題：剛剛發生的事跑到上面去了`);
       if (i) out.cut.push(r.cut); out.log.push(r.log);
       if (i === 0 || i === 13) await shot(`${seed}-${i}`);
+      if (i === 0 && !(await page.locator(".whisper").count())) errs.add(`${seed}：開場沒有線索`);
       const n = await page.locator(".choice").count();
       // 三個選項＝考場門口：大多進場，讓一局走到底
       await page.locator(".choice").nth(n <= 3 ? 0 : (i * 5 + 1) % n).evaluate(e => e.click());
@@ -114,6 +116,14 @@ async function run(browser, s) {
     }
     if (!(await page.locator(".report").count())) errs.add(`${seed}：沒有走到成績單`);
     await look("成績單");
+    if (vs && !(await page.locator(".versus tr").count())) errs.add("成績單沒有跟朋友比");
+    await page.locator("#shot").click();
+    if (await page.waitForSelector(".shot img", { timeout: 8000 }).catch(() => null)) {
+      await look("成績單圖片"); await shot(`${seed}-card`);
+      const b = await page.locator("[data-close]").boundingBox();
+      if (!b || b.y + b.height > s.h + 1) errs.add("成績單圖片：關閉按鈕在畫面外");
+      await page.locator("[data-close]").click();
+    } else errs.add("成績單圖片做不出來");
     if (await page.locator(".fold summary").count()) { await page.locator(".fold summary").click(); await look("成績單（全部展開）"); }
     await shot(`${seed}-report`);
   }
