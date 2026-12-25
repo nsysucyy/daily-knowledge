@@ -149,4 +149,4 @@ node tools/layout_check.js http://127.0.0.1:3000   # 版面有沒有疊字、切
 
 第三方素材照各自的授權：[three.js](https://github.com/mrdoob/three.js)（MIT）、[芫荽 Iansui](https://github.com/ButTaiwan/iansui) 字型（SIL OFL 1.1，這裡只放用到的字）。細節在 [`static/vendor/README.md`](static/vendor/README.md)。
 
-本專案自己的程式碼還沒有指定授權。
+其他都是 MIT，全文在 [`LICENSE`](LICENSE)。
