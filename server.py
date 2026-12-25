@@ -897,6 +897,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
     def _handle_upload(self):
         user = self._get_current_user()
         if not can_user_upload(user):
+            self._log_denied(user)
             self._send_json(403, {"error": "需要登入且具備上傳權限"})
             return
 
@@ -1043,9 +1044,18 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
 
 
     # ---------------- admin: manage packs, series and cards ----------------
+    def _log_denied(self, user):
+        """登入了但沒權限：給 status.onlte.com 管理員區的「擋下紀錄」。cookie 和 ? 後面的內容不可以印"""
+        if not user:
+            return
+        name = re.sub(r"[^\w.@-]", "_", str(user.get("username") or ""))[:60] or "?"
+        ip = re.sub(r"[^0-9A-Fa-f.:]", "", (self.headers.get("X-Real-IP") or self.headers.get("X-Forwarded-For") or "").split(",")[0])[:45]
+        print(f"deny user={name} ip={ip or '-'} path={self.path.split('?')[0][:80]}", flush=True)
+
     def _require_admin(self, post=False):
         user = self._get_current_user()
         if not can_user_upload(user):
+            self._log_denied(user)
             self._send_json(403, {"error": "需要管理員權限（請用 SSO 管理員帳號登入）"})
             return None
         if post:
