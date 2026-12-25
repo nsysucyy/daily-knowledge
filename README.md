@@ -98,6 +98,7 @@ python3 server.py
 | `HOST`、`PORT` | 預設 `0.0.0.0`、`3000` |
 | `OIDC_*` | 登入服務的 ID、密鑰、三個網址和 scope |
 | `PUBLIC_BASE_URL` | 對外網址 |
+| `SSO_ME_URL` | 使用管理功能時，用來重新確認管理員身分的網址（帶登入 cookie 去問，回 `authenticated`、`username`、`role`）；問不到就不給用 |
 | `ADMIN_USERS` | 管理員的 email 或帳號，用逗號隔開。登入服務回傳 `role: "admin"` 的人也是管理員 |
 | `DK_PUSH_TOKEN` | 用程式推題目的密碼，沒設就關閉這個功能 |
 

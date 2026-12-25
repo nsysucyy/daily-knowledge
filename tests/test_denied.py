@@ -5,6 +5,7 @@ root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 spec = importlib.util.spec_from_file_location("dk_server", os.path.join(root, "server.py"))
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+m.is_still_admin = lambda user, cookie: True  # 重新確認身分由 test_admin_recheck.py 測
 H = next(c for c in vars(m).values() if isinstance(c, type) and hasattr(c, "_require_admin"))
 
 

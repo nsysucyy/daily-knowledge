@@ -47,6 +47,9 @@ OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")
 OIDC_AUTH_URL = os.environ.get("OIDC_AUTH_URL", "https://sso.onlte.com/oauth/authorize")
 OIDC_TOKEN_URL = os.environ.get("OIDC_TOKEN_URL", "https://sso.onlte.com/oauth/token")
 OIDC_USERINFO_URL = os.environ.get("OIDC_USERINFO_URL", "https://sso.onlte.com/oauth/userinfo")
+# 查「這個人現在還是不是管理員」：帶訪客的登入 cookie 去問，要回 {authenticated, username, role}
+SSO_ME_URL = os.environ.get("SSO_ME_URL", "") or "https://onlte.com/api/sso/me"
+SSO_COOKIE_RE = re.compile(r"(?:^|;)\s*on4g_sso=([A-Za-z0-9]+)\s*(?:;|$)")
 OIDC_SCOPES = os.environ.get("OIDC_SCOPES", "openid profile email")
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
 ADMIN_USERS = {
@@ -145,6 +148,24 @@ def can_user_upload(user):
         (user.get("user_id") or "").lower(),
     }
     return bool(candidates & ADMIN_USERS)
+
+
+def is_still_admin(user, cookie_header):
+    """登入紀錄裡的權限是登入當下的，可能已經過期；管理功能每次都重新問登入服務。問不到就當作不是。"""
+    tok = SSO_COOKIE_RE.search(cookie_header or "")
+    if not user or not tok:
+        return False
+    try:
+        me = http_json_request(SSO_ME_URL, headers={"Cookie": "on4g_sso=" + tok.group(1)})
+    except Exception as e:
+        print(f"SSO recheck failed: {type(e).__name__}", flush=True)
+        return False
+    if not isinstance(me, dict) or me.get("authenticated") is not True:
+        return False
+    # 要是同一個人，而且現在仍有權限
+    if str(me.get("username") or "").lower() != str(user.get("user_id") or "").lower():
+        return False
+    return can_user_upload({**user, "role": str(me.get("role") or "")})
 
 
 def validate_item(item, source_file):
@@ -895,10 +916,7 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True, "attempts": row["attempts"], "updatedAt": now_iso})
 
     def _handle_upload(self):
-        user = self._get_current_user()
-        if not can_user_upload(user):
-            self._log_denied(user)
-            self._send_json(403, {"error": "需要登入且具備上傳權限"})
+        if not self._require_admin(post=True):
             return
 
         body, err = self._read_json_body(max_bytes=MAX_UPLOAD_BYTES)
@@ -1057,6 +1075,10 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         if not can_user_upload(user):
             self._log_denied(user)
             self._send_json(403, {"error": "需要管理員權限（請用 SSO 管理員帳號登入）"})
+            return None
+        if not is_still_admin(user, self.headers.get("Cookie")):
+            self._log_denied(user)
+            self._send_json(403, {"error": "管理員身分要重新確認，請登出後再登入一次"})
             return None
         if post:
             # same-origin JSON only (a cross-site form cannot set this content type without a preflight)
