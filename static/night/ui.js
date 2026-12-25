@@ -1,11 +1,12 @@
 // 劇情模式的畫面。上半是房間，下半是一張考卷。
 // 這個檔只管「畫」與「接按鈕」，規則一律在 engine.js。
 
-import * as E from "./engine.js?v=4";
-import * as B from "./body.js?v=4";
-import * as L from "./learn.js?v=4";
-import { poseFor, effectFor, windowColor, cn, choiceSpans } from "./look.js?v=4";
-import { Room2D, hasWebGL } from "./room2d.js?v=4";
+import * as E from "./engine.js?v=5";
+import * as B from "./body.js?v=5";
+import * as L from "./learn.js?v=5";
+import { poseFor, effectFor, windowColor, cn, choiceSpans } from "./look.js?v=5";
+import { Room2D, hasWebGL } from "./room2d.js?v=5";
+import { newSeed, storyLink, dareText, versus, drawReport } from "./share.js?v=5";
 
 const LETTERS = "ABCDEFGHJKLM";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -26,14 +27,30 @@ export class StoryUI {
     this.gradedUpTo = 0;
   }
 
-  /** 開一局。seed 一樣、選擇一樣，結果就一樣。 */
-  start(seed) {
-    this.g = E.newGame({ seed: seed ?? String(Date.now()), drama: 1 });
+  /**
+   * 開一局。seed 一樣、選擇一樣，結果就一樣。
+   * vs 是朋友在同一個命運拿到的分數（從連結來的），沒有就是 null。
+   */
+  start(seed, vs = null) {
+    this.vs = vs;
+    this.g = E.newGame({ seed: seed ?? newSeed(), drama: 1 });
     this.shell();
     this.mountRoom();
     this.render();
+    this.whisper();
     return this.g;
   }
+
+  /** 開場在房間裡浮出線索，幾秒後淡掉；之後往上滑考卷還看得到 */
+  whisper() {
+    const el = document.createElement("div");
+    el.className = "whisper";
+    el.innerHTML = `${this.vs ? `<span>${esc(this.friendLine())}</span>` : ""}<b>${esc(this.g.fate.miracle.clue)}</b>`;
+    this.stage.append(el);
+    setTimeout(() => el.remove(), 8000);
+  }
+
+  friendLine() { return `朋友在同一個晚上拿到 GPA ${this.vs.gpa.toFixed(2)}，換你了。`; }
 
   /* ---------- 版面骨架 ---------- */
   shell() {
@@ -66,7 +83,7 @@ export class StoryUI {
     this.syncRoom();
     if (!hasWebGL()) return;
     try {
-      const { Room3D } = await import("./scene3d.js?v=4");
+      const { Room3D } = await import("./scene3d.js?v=5");
       const r3 = new Room3D();
       if (r3.mount(this.stage)) {
         this.room.dispose();
@@ -216,7 +233,9 @@ export class StoryUI {
       const fresh = i >= this.newFrom ? " new" : "";      // 剛剛這一步新增的
       if (line.kind === "start") {
         out.push(`<div class="note-card${fresh}"><span class="tagline">今晚</span>${esc(line.text)}
-          <span class="said">「進度」只是讀到哪裡。<span class="red">真正記住多少，要到考場才知道。</span></span></div>`);
+          <span class="said">「進度」只是讀到哪裡。<span class="red">真正記住多少，要到考場才知道。</span></span></div>
+          ${this.vs ? `<div class="note-card good${fresh}"><span class="tagline">挑戰</span>${esc(this.friendLine())}命運一樣，看你怎麼過。</div>` : ""}
+          <div class="note-card miracle${fresh}"><span class="tagline">今晚的線索</span>${esc(g.fate.miracle.clue)}</div>`);
         return;
       }
       if (line.ev) {
@@ -288,6 +307,7 @@ export class StoryUI {
     // 選項釘在同一個位置，手指連點兩下會多選一題：剛換題的瞬間不收
     if (this.busy || performance.now() < (this.lockUntil ?? 0)) return;
     this.lockUntil = performance.now() + 350;
+    this.stage.querySelector(".whisper")?.remove();
     const g = this.g;
     const opts = E.options(g);
     const idx = opts.findIndex(o => o.id === id);
@@ -385,7 +405,7 @@ export class StoryUI {
         <td class="n">${s.score == null ? "延期" : s.score}</td>
         <td class="g">${s.letter ?? "—"}</td>
       </tr>`).join("")}
-    </table>` : `<p class="sec muted">沒有任何一科有成績。</p>`;
+    </table>` : `<p class="sec muted">${R.postponed ? "每一科都延期。" : "沒有任何一科有成績。"}</p>`;
 
     const mark = (d, k) => `<div class="q graded">
       <span class="no">${cn(d.i + 1)}、</span>
@@ -415,16 +435,23 @@ export class StoryUI {
         <div class="gpa-big">${R.gpa == null ? "—" : R.gpa.toFixed(2)}</div>
         <div class="side">
           GPA（中山等第制）<br>
-          平均 ${R.avg} 分 ·
+          ${R.gpa == null ? "" : `平均 ${R.avg} 分 ·`}
           讀 ${R.hoursStudied} 小時 · 睡 ${R.hoursSlept} 小時
         </div>
       </div>
       ${grades}
+      ${this.versusHTML()}
+
+      <div class="btn-row share">
+        <button class="btn pri" id="dare" type="button">${R.gpa == null ? "把這一晚傳給朋友" : this.vs ? "把我的分數傳回去" : "找朋友比同一晚"}</button>
+        <button class="btn" id="shot" type="button">成績單存成圖片</button>
+      </div>
 
       <div class="sec">
         <h3>付出回報比</h3>
-        <p>每讀一小時，大概換到 <b class="hand">${R.effortReturn}</b> 分。
-        ${R.effortReturn >= 8 ? "這一晚的時間花得很值。" : R.effortReturn >= 4 ? "普通，但沒有白讀。" : "讀的時間沒有變成分數——通常是因為讀的時候已經不清醒了。"}</p>
+        <p>${R.postponed ? "考試延期，這一晚讀的還沒換成分數，不過讀進去的還在。"
+          : `每讀一小時，大概換到 <b class="hand">${R.effortReturn}</b> 分。
+        ${R.effortReturn >= 8 ? "這一晚的時間花得很值。" : R.effortReturn >= 4 ? "普通，但沒有白讀。" : "讀的時間沒有變成分數——通常是因為讀的時候已經不清醒了。"}`}</p>
         <dl class="kv">
           <dt>咖啡</dt><dd>${R.coffees} 杯</dd>
           <dt>滑手機</dt><dd>${R.phoneUses} 次</dd>
@@ -443,9 +470,11 @@ export class StoryUI {
         <p>${esc(R.miracle.note)}</p></div>` : ""}
       ${R.missedMiracle ? `<div class="sec"><h3>你錯過的奇蹟</h3>
         <p class="muted">今晚本來有一個：<b>${esc(R.missedMiracle.label)}</b>。
-        條件是「${esc(R.missedMiracle.hint)}」，你沒碰到。</p></div>` : ""}
+        開場說的「${esc(R.missedMiracle.clue)}」，指的是${esc(R.missedMiracle.hint)}。</p></div>` : ""}
 
-      <div class="sec">
+      ${R.postponed ? `<div class="sec"><h3>紅筆批改</h3>
+        <p class="muted">這一晚不管怎麼過，考試都會延期，所以沒有分數可以批改，也沒有別種過法可以比。</p></div>`
+      : `<div class="sec">
         <h3>紅筆批改</h3>
         <p class="muted" style="font-size:.86rem">每一題右邊的數字，是「做了這件事」跟「不做這件事」之後，
         同一個命運各跑九次、往下走到底的平均分差。
@@ -459,8 +488,8 @@ export class StoryUI {
       <div class="sec">
         <h3>別種過法（同一個命運）</h3>
         ${alt}
-        <p class="muted" style="font-size:.84rem;margin-top:8px">你這一晚平均 ${R.avg} 分。</p>
-      </div>
+        <p class="muted" style="font-size:.84rem;margin-top:8px">${R.gpa == null ? "你這一晚沒有分數。" : `你這一晚平均 ${R.avg} 分。`}</p>
+      </div>`}
 
       <div class="btn-row">
         <button class="btn pri" id="again" type="button">再來一晚</button>
@@ -469,8 +498,83 @@ export class StoryUI {
       </div>
     </div>`;
 
-    this.host.querySelector("#again").onclick = () => this.start(String(Date.now()));
-    this.host.querySelector("#same").onclick = () => this.start(g.seed);
+    this.host.querySelector("#dare").onclick = e => this.dare(e.currentTarget);
+    this.host.querySelector("#shot").onclick = e => this.shot(e.currentTarget);
+    this.host.querySelector("#again").onclick = () => {
+      history.replaceState(null, "", "#/story");       // 新的一晚：網址裡朋友那一晚就不算了
+      window.scrollTo(0, 0); this.start();
+    };
+    this.host.querySelector("#same").onclick = () => { window.scrollTo(0, 0); this.start(g.seed, this.vs); };
     this.host.querySelector("#home").onclick = () => this.onExit?.();
   }
+
+  /* ---------- 給別人看 ---------- */
+
+  versusHTML() {
+    const R = this.g.report, f = this.vs;
+    if (!f) return "";
+    const v = versus(R, f);
+    const row = (k, a, b) => `<tr><td>${k}</td><td class="n">${a}</td><td class="n">${b}</td></tr>`;
+    return `<div class="sec versus ${v.result}">
+      <h3>${v.text}</h3>
+      <table class="grades">
+        <tr><th>同一個晚上</th><th class="n">你</th><th class="n">朋友</th></tr>
+        ${row("GPA", R.gpa == null ? "—" : R.gpa.toFixed(2), f.gpa.toFixed(2))}
+        ${row("平均", R.gpa == null ? "—" : R.avg, f.avg)}
+        ${row("讀了幾小時", R.hoursStudied, f.studied)}
+        ${row("睡了幾小時", R.hoursSlept, f.slept)}
+      </table>
+    </div>`;
+  }
+
+  /** 傳同一個命運的連結：手機叫出分享選單，電腦就複製起來 */
+  async dare(btn) {
+    const g = this.g, url = storyLink(location.origin, g.seed, g.report), text = dareText(g.report);
+    if (navigator.share) {
+      try { return await navigator.share({ text, url }); }
+      catch (e) { if (e.name === "AbortError") return; }     // 自己關掉的就算了
+    }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("連結複製好了，貼給朋友就可以"); }
+    catch { prompt("複製這個連結傳給朋友", url); }
+    btn.focus();
+  }
+
+  /** 成績單畫成一張圖，先給你看，再存或分享 */
+  async shot(btn) {
+    btn.disabled = true;
+    try {
+      const cv = await drawReport(this.g.report, { endClock: this.g.clock });
+      const src = cv.toDataURL("image/png");             // 通訊軟體裡的瀏覽器，長按存圖要這種網址
+      const blob = await (await fetch(src)).blob();
+      const file = new File([blob], "一個晚上一個奇蹟.png", { type: "image/png" });
+      const can = !!navigator.canShare?.({ files: [file] });
+      const d = document.createElement("dialog");
+      d.className = "shot";
+      d.setAttribute("aria-label", "成績單圖片");
+      d.innerHTML = `<img src="${src}" width="${cv.width}" height="${cv.height}" alt="這一晚的成績單">
+        <div class="btn-row">
+          ${can ? `<button class="btn pri" type="button" data-share>儲存或分享</button>` : `<a class="btn pri" download="${file.name}" href="${src}">下載圖片</a>`}
+          <button class="btn" type="button" data-close>關閉</button>
+        </div>
+        <p class="muted">也可以長按圖片儲存。</p>`;
+      document.body.append(d);
+      d.addEventListener("close", () => d.remove());
+      d.addEventListener("click", e => { if (e.target === d) d.close(); });
+      d.querySelector("[data-close]").onclick = () => d.close();
+      const sh = d.querySelector("[data-share]");
+      if (sh) sh.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+      d.showModal();
+    } catch (e) {
+      console.warn("成績單圖片畫不出來", e);
+      toast("圖片做不出來，先用手機截圖吧");
+    } finally { btn.disabled = false; }
+  }
+}
+
+function toast(msg) {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div");
+  t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
 }

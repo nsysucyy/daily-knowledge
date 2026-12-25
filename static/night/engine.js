@@ -3,12 +3,12 @@
 // 時間用「21 點起算的小時」：21 = 當天 21:00，24 = 午夜，33 = 隔天 9:00。
 // 存檔 = 種子 + 按過的選項代號，重播就能完全還原。
 
-import { makeR, draw, chance, range, clamp } from "./rng.js?v=4";
-import * as B from "./body.js?v=4";
-import * as L from "./learn.js?v=4";
-import { rollFate } from "./fate.js?v=4";
-import { byId as eventCard } from "./events.js?v=4";
-import { pGame } from "./world.js?v=4";
+import { makeR, draw, chance, range, clamp } from "./rng.js?v=5";
+import * as B from "./body.js?v=5";
+import * as L from "./learn.js?v=5";
+import { rollFate } from "./fate.js?v=5";
+import { byId as eventCard } from "./events.js?v=5";
+import { pGame } from "./world.js?v=5";
 
 export const START = 21;
 const EXAM_MIN = 100;                 // 一場考試幾分鐘
@@ -16,9 +16,9 @@ const LATE_LIMIT = 30;                // 遲到幾分鐘後不能進場
 
 const h2 = m => m / 60;
 export const clockLabel = t => {
-  const x = ((t % 24) + 24) % 24;
-  const hh = Math.floor(x), mm = Math.round((x - hh) * 60);
-  return `${String(hh).padStart(2, "0")}:${String(mm === 60 ? 0 : mm).padStart(2, "0")}`;
+  // 先換成整數分鐘再拆：不然 10:59.9 會變成 10:00，看起來時間倒退
+  const m = Math.round((((t % 24) + 24) % 24) * 60) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 
 export function newGame({ seed, sim = false, drama = 1 } = {}) {
@@ -75,9 +75,9 @@ function fireEvents(g, opts = {}) {
   let shown = 0;
   while (g.nextEvent < f.events.length && f.events[g.nextEvent].at <= g.clock) {
     const ev = f.events[g.nextEvent++];
-    // 睡著時經過的事：最多提一件，其他當作沒發生
+    // 睡著時經過的事：最多提一件，其他當作沒發生；改到考試的事一定要算
     const asleep = !!opts.asleep;
-    if (asleep && shown >= 1) continue;
+    if (asleep && shown >= 1 && !eventCard(ev.id)?.world) continue;
     applyEvent(g, ev, { asleep });
     shown++;
     if (!asleep && shown >= 2) break;      // 同一刻最多兩件，其餘留到下一個決定
@@ -93,13 +93,11 @@ function applyEvent(g, ev, opts = {}) {
   if (!card) return;
   if (card.need && !card.need(g)) return;          // 條件不符就當沒發生
   g.eventsFired.push(ev.id);
-  if (opts.asleep) {
-    // 睡著的時候發生的事：只留一句，不扣時間也不改狀態
-    say(g, `（你睡著的時候：${card.text}）`, "note", { ev: card.id, tag: card.tag, asleep: true });
-    return;
-  }
-  say(g, `${clockLabel(g.clock)}　${card.text}`, card.good ? "good" : "bad", { ev: card.id, tag: card.tag });
-  if (card.apply) card.apply(g, {
+  if (card.world) card.world(g);
+  // 睡著的時候發生的事：只留一句，不扣時間也不改你的狀態
+  if (opts.asleep) say(g, `（你睡著的時候：${card.text}）`, "note", { ev: card.id, tag: card.tag, asleep: true });
+  else say(g, `${clockLabel(g.clock)}　${card.text}`, card.good ? "good" : "bad", { ev: card.id, tag: card.tag });
+  if (card.apply && !opts.asleep) card.apply(g, {
     strength: ev.strength,
     r: makeR(`${g.seed}/ev/${ev.id}`),
     // 事件要花時間就走這裡：絕不會把你推過考試開始的時間
@@ -112,11 +110,6 @@ function applyEvent(g, ev, opts = {}) {
       if (g.phoneUses > 0) { g.known.extraExam = true; addExtra(g); }
       else { g.pendingExtra = true; say(g, "（你把手機收起來了，沒看到這則公告。）", "note"); }
     }
-  }
-  // 全部延期
-  if (g.postponeAll) {
-    g.postponeAll = false;
-    g.known.classOff = true;
   }
   g.san = clamp(g.san);
 }
@@ -417,9 +410,15 @@ function doExam(g, opt, r) {
   const s = g.subjects.find(x => x.at + 24 === at && !g.results.some(y => y.name === x.name));
   if (!s) { advance(g, h2(opt.minutes)); return g; }
 
-  if (g.known.classOff) {                       // 颱風停課，考試延期
+  // 整晚沒看手機的人，到了考場才知道多一科
+  if (g.pendingExtra && !g.known.extraExam) {
+    g.known.extraExam = true; addExtra(g);
+    if (!g.known.classOff) say(g, "走廊上有人問你下一科讀了沒。你才知道今天多一科。", "bad");
+  }
+
+  if (g.known.classOff) {                       // 停課或改期
     g.results.push({ name: s.name, score: null, postponed: true, credits: s.credits });
-    say(g, `${s.name} 因停課延期。`, "good");
+    say(g, g.known.later ? `${s.name} 後天才考。` : `${s.name} 因停課延期。`, "good");
     if (nextExamAt(g) == null) finish(g);
     return g;
   }
@@ -554,7 +553,7 @@ function buildReport(g, salt = "") {
     const delta = now.mean - base.mean;
     const noise = Math.sqrt((now.sd ** 2 + base.sd ** 2) / now.n);
     decisions.push({
-      i, at: clockLabel(before.clock), id: g.picks[i],
+      i, t: before.clock, at: clockLabel(before.clock), id: g.picks[i],
       label: LABELS[g.picks[i]] ?? g.picks[i],
       delta: Math.round(delta * 10) / 10,
       noise: Math.round(noise * 10) / 10,
@@ -599,7 +598,7 @@ function buildReport(g, salt = "") {
 
   const postponed = g.results.length > 0 && got.length === 0;
   const headline = g.flags.died ? "沒有明天的考試了"
-    : postponed ? (g.known.classOff ? "停課。明天的考試全部延期。" : "考試延期了。你讀的東西還在。")
+    : postponed ? (g.known.later ? "考試是後天。你多了一天。" : "停課。明天的考試全部延期。")
     : got.length === 0 ? "你沒有走進任何一間考場。"
     : L.gpa(got) >= 3.7 ? "這一晚你賭對了。"
     : L.gpa(got) >= 2.7 ? "還行。至少沒有白熬。"

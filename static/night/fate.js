@@ -3,12 +3,12 @@
 //
 // 分開的用意：同一個晚上可以用不同的玩法重來比較（成績單的「別種過法」）。
 
-import { makeR, draw, chance, range, int, pick, gauss, shuffle } from "./rng.js?v=4";
-import { REAL, nightly, TYPHOON_RULE } from "./world.js?v=4";
-import { schedule, byId } from "./events.js?v=4";
+import { makeR, draw, chance, range, int, pick, gauss, shuffle } from "./rng.js?v=5";
+import { REAL, nightly, TYPHOON_RULE } from "./world.js?v=5";
+import { schedule, byId } from "./events.js?v=5";
 
 export const HOURS = Array.from({ length: 13 }, (_, i) => 21 + i);   // 21:00 → 隔天 9:00
-export const EXAM_TIMES = [9, 13, 18];
+export const EXAM_TIMES = [9, 13, 18, 20];     // 最多三科，第四格留給臨時加考，不能撞時間
 
 const SUBJECTS = [
   { name: "離散數學", kind: "math", chapters: 7 },
@@ -82,7 +82,7 @@ export function rollFate(seed, opts = {}) {
   }));
 
   const extraExam = events.find(e => e.id === "extra_exam")
-    ? { ...chosen[n], at: EXAM_TIMES[Math.min(2, n)], questions: int(r, 6, 12, "qx"),
+    ? { ...chosen[n], at: EXAM_TIMES[n], questions: int(r, 6, 12, "qx"),
         baseKnown: Math.round(range(r, 0.1, 0.35, "basex") * 100) / 100,
         difficulty: Math.round(draw(r, "diffx") * 100) / 100, credits: 2, extra: true }
     : null;
@@ -106,18 +106,24 @@ export function rollFate(seed, opts = {}) {
 
 /**
  * 每晚一個奇蹟：要在對的時間做對的事才遇得到。
+ * clue 是開場給的線索：要模糊，不能直接講出做什麼、幾點（測試會擋）；hint 是考完才講的答案。
  * action 由 engine.js 的 miracleStep 判斷；新增一種就要在那裡加，並在 tests/miracle.test.mjs 補一題。
  */
 export const MIRACLES = [
-  { id: "dawn_window", label: "凌晨的那道光", hint: "天還沒亮的時候往窗外看",
+  { id: "dawn_window", label: "凌晨的那道光", clue: "有些光，只有還醒著的人看得到。",
+    hint: "天還沒亮的時候往窗外看",
     when: { from: 28, to: 30.5, action: "window" }, reward: "san", note: "看到整座城市只有你還醒著。" },
-  { id: "right_guess", label: "考古題的最後一頁", hint: "讀到最後一章還撐著",
+  { id: "right_guess", label: "考古題的最後一頁", clue: "聽說答案都寫在最後一頁。",
+    hint: "讀到最後一章還撐著",
     when: { action: "study_last" }, reward: "mastery", note: "最後一頁剛好就是明天的第一大題。" },
-  { id: "kind_roommate", label: "有人幫你叫起床", hint: "睡前先幫過室友一次",
+  { id: "kind_roommate", label: "有人幫你叫起床", clue: "今晚你對誰好，明天他會記得。",
+    hint: "睡前先幫過室友一次",
     when: { action: "help" }, reward: "noOversleep", note: "室友記得你明天有考試。" },
-  { id: "quiet_hour", label: "最安靜的那小時", hint: "半夜兩點到三點醒著，而且不要碰手機",
+  { id: "quiet_hour", label: "最安靜的那小時", clue: "夜最深的時候，螢幕暗著比較好。",
+    hint: "半夜兩點到三點醒著，而且不要碰手機",
     when: { from: 26, to: 27, action: "nophone" }, reward: "efficiency", note: "整個世界安靜到只剩筆的聲音。" },
-  { id: "warm_drink", label: "剛好還熱著", hint: "半夜最冷的那幾個小時，泡一杯熱的",
+  { id: "warm_drink", label: "剛好還熱著", clue: "越冷的時候，越需要手上有點熱的。",
+    hint: "半夜最冷的那幾個小時，泡一杯熱的",
     when: { from: 26, to: 30, action: "hot_drink" }, reward: "health", note: "手回暖的那一刻，心跳也穩下來。" },
 ];
 

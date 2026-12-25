@@ -8,7 +8,7 @@
 // 咖啡因用一吸收一代謝的標準曲線：喝完約 1 小時到高峰，之後每 5 小時剩一半。
 // 數字是為了玩起來合理而調的，不是臨床工具。
 
-import { clamp } from "./rng.js?v=4";
+import { clamp } from "./rng.js?v=5";
 
 export const CAF_HALF_LIFE = 5;            // 小時
 const KE = Math.LN2 / CAF_HALF_LIFE;       // 代謝速率
